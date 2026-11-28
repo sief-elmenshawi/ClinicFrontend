@@ -3,13 +3,13 @@ import { cn } from '../../lib/utils'
 import { AppointmentStatus, type AppointmentStatusValue } from '../../types'
 import { STATUS_LABELS } from '../../lib/status'
 
-interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: 'neutral' | 'success' | 'warning' | 'danger' | 'primary'
   dot?: boolean
 }
 
 const DOT_COLOR: Record<NonNullable<BadgeProps['variant']>, string> = {
-  neutral: 'bg-neutral-400',
+  neutral: 'bg-ink-muted',
   success: 'bg-success-500',
   warning: 'bg-warning-500',
   danger: 'bg-danger-500',
@@ -20,22 +20,20 @@ export function Badge({ className, variant = 'neutral', dot = false, ...props }:
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold',
+        'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold',
         {
-          'bg-neutral-100 text-neutral-600': variant === 'neutral',
-          'bg-success-50 text-success-700 ring-1 ring-inset ring-success-100': variant === 'success',
-          'bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-100': variant === 'warning',
-          'bg-danger-50 text-danger-600 ring-1 ring-inset ring-danger-100': variant === 'danger',
-          'bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100': variant === 'primary',
+          'bg-surface-2 text-ink-soft ring-1 ring-inset ring-line': variant === 'neutral',
+          'bg-success-50 text-success-700 ring-1 ring-inset ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20': variant === 'success',
+          'bg-warning-50 text-warning-700 ring-1 ring-inset ring-warning-100 dark:bg-warning-500/10 dark:text-warning-400 dark:ring-warning-500/20': variant === 'warning',
+          'bg-danger-50 text-danger-600 ring-1 ring-inset ring-danger-100 dark:bg-danger-500/10 dark:text-danger-400 dark:ring-danger-500/20': variant === 'danger',
+          'bg-primary-50 text-primary-700 ring-1 ring-inset ring-primary-100 dark:bg-primary-500/10 dark:text-primary-300 dark:ring-primary-500/20': variant === 'primary',
         },
         className,
       )}
       {...props}
     >
       {dot && (
-        <span
-          className={cn('h-1.5 w-1.5 rounded-full', DOT_COLOR[variant], dot && 'animate-pulse-soft')}
-        />
+        <span className={cn('h-1.5 w-1.5 rounded-full', DOT_COLOR[variant], dot && 'animate-pulse-soft')} />
       )}
       {props.children}
     </span>

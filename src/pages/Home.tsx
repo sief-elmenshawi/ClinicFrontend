@@ -1,34 +1,33 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import {
-  CalendarCheck,
-  ChevronLeft,
-  Clock,
+  ArrowLeft,
+  ArrowUpLeft,
+  BadgeCheck,
+  CalendarCheck2,
+  CheckCircle2,
+  Clock3,
   HeartPulse,
-  Phone,
+  MapPin,
+  MousePointerClick,
+  Search,
   ShieldCheck,
-  Stethoscope,
   Sparkles,
   Star,
+  Stethoscope,
   Users,
 } from 'lucide-react'
+import { getClinics } from '../api/clinics'
 import { getSpecializations } from '../api/specializations'
-import { getApiError } from '../api/client'
-import { Spinner } from '../components/ui/spinner'
 import { Button } from '../components/ui/button'
+import { ErrorState } from '../components/ui/States'
+import { SectionHeading } from '../components/ui/PageHeader'
+import { SearchField } from '../components/ui/SearchField'
+import { Skeleton } from '../components/ui/spinner'
 import { useAuthStore } from '../stores/auth'
+import { useState } from 'react'
 
-const SPEC_ICONS = [
-  Stethoscope,
-  HeartPulse,
-  ShieldCheck,
-  Users,
-  CalendarCheck,
-  Clock,
-  Star,
-  Phone,
-]
-
+const SPEC_ICONS = [Stethoscope, HeartPulse, ShieldCheck, Users, CalendarCheck2, Clock3, Star, BadgeCheck]
 const SPEC_GRADIENTS = [
   'from-primary-500 to-primary-700',
   'from-emerald-500 to-teal-600',
@@ -40,145 +39,252 @@ const SPEC_GRADIENTS = [
   'from-fuchsia-500 to-purple-600',
 ]
 
+const FEATURES = [
+  { icon: Stethoscope, title: 'أطباء متخصصون', text: 'اختر من مجموعة واسعة من التخصصات', tone: 'text-primary-600' },
+  { icon: Clock3, title: 'حجز سريع', text: 'مواعيد واضحة ومتاحة في دقائق', tone: 'text-emerald-600' },
+  { icon: ShieldCheck, title: 'آمن وموثوق', text: 'جلسات محمية وتحديث تلقائي للدخول', tone: 'text-violet-600' },
+  { icon: Star, title: 'تقييمات حقيقية', text: 'تجارب المرضى تساعدك على الاختيار', tone: 'text-amber-600' },
+]
+
+const STEPS = [
+  { icon: Search, title: 'اختر التخصص', text: 'تصفّح التخصصات واختر ما يناسب حالتك' },
+  { icon: CalendarCheck2, title: 'حدد الموعد', text: 'اختر الطبيب والوقت المتاح المناسب لك' },
+  { icon: BadgeCheck, title: 'انتهى الأمر', text: 'يصلك تأكيد الحجز وتابع موعدك من لوحتك' },
+]
+
 export function HomePage() {
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
+  const [query, setQuery] = useState('')
 
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['specializations'],
-    queryFn: () => getSpecializations(1, 50),
-  })
+  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
+  const clinicsQuery = useQuery({ queryKey: ['clinics'], queryFn: getClinics, retry: 0 })
 
-  if (isLoading) return <Spinner />
-  if (error) return <p className="text-danger-600">{getApiError(error)}</p>
+  const specializations = specsQuery.data?.items ?? []
+  const term = query.trim()
+  const filtered = term
+    ? specializations.filter((spec) => spec.name.includes(term) || spec.name.toLowerCase().includes(term.toLowerCase()))
+    : specializations
 
-  const specializations = data?.items ?? []
+  const dashboardPath = user?.role === 'Admin' ? '/admin' : user?.role === 'Doctor' ? '/doctor' : '/patient'
 
   return (
-    <div className="space-y-14">
-      {/* ── Hero ──────────────────────────────── */}
-      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-bl from-primary-700 via-primary-600 to-primary-800 px-8 py-14 text-white shadow-2xl shadow-primary-800/25 sm:px-12">
-        {/* Decorative blobs */}
-        <span className="pointer-events-none absolute -top-24 -end-12 h-72 w-72 rounded-full bg-white/10 blur-[2px] animate-float" />
-        <span className="pointer-events-none absolute -bottom-20 -start-20 h-64 w-64 rounded-full bg-primary-400/20 blur-[2px] animate-float-delayed" />
-        <span className="pointer-events-none top-1/2 start-1/2 -translate-x-1/2 -translate-y-1/2 h-96 w-96 rounded-full bg-white/[0.04] blur-3xl" />
+    <div className="space-y-16 lg:space-y-20">
+      {/* Hero */}
+      <section className="relative overflow-hidden rounded-[2rem] px-6 py-12 text-white shadow-2xl shadow-primary-900/20 sm:px-10 lg:px-14 lg:py-16">
+        <div className="mesh absolute inset-0" />
+        <div className="dot-grid pointer-events-none absolute inset-0 opacity-10" />
+        <span className="pointer-events-none absolute -top-24 -start-24 h-80 w-80 rounded-full bg-white/10 blur-3xl animate-float" />
+        <span className="pointer-events-none absolute -bottom-32 -end-24 h-96 w-96 rounded-full bg-primary-300/20 blur-3xl animate-float-delayed" />
 
-        <div className="relative max-w-xl space-y-5 animate-fade-in-up">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold backdrop-blur-sm">
-            <Sparkles className="h-3.5 w-3.5" />
-            نظام حجز مواعيد العيادات
-          </span>
+        <div className="relative grid items-center gap-10 lg:grid-cols-[1.08fr_0.92fr]">
+          <div className="animate-fade-in-up">
+            <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold backdrop-blur ring-1 ring-white/15">
+              <Sparkles className="h-3.5 w-3.5" />
+              منصة حجز مواعيد العيادات
+            </span>
 
-          <h1 className="text-3xl font-black leading-snug sm:text-4xl lg:text-[2.75rem]">
-            احجز موعدك مع
-            <br />
-            أفضل الأطباء في دقيقة واحدة
-          </h1>
+            <h1 className="mt-6 text-[2rem] font-black leading-[1.4] sm:text-4xl lg:text-[2.85rem]">
+              صحتك مهمة،
+              <br />
+              واحجز موعدك مع
+              <span className="relative mx-2 inline-block text-teal-200">
+                أفضل الأطباء
+                <svg className="absolute -bottom-2 w-full text-teal-300/60" height="8" viewBox="0 0 200 8" fill="none" preserveAspectRatio="none" aria-hidden="true">
+                  <path d="M2 6C50 1 150 1 198 6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                </svg>
+              </span>
+              في دقيقة.
+            </h1>
 
-          <p className="max-w-md leading-relaxed text-primary-100">
-            استعرض التخصصات، اختر طبيبك، وحدد الموعد المناسب لك — كل ده بضغطة زر.
-          </p>
+            <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">
+              تصفّح التخصصات، اختر طبيبك، وحدّد الوقت الذي يناسبك — تجربة كاملة بضغطة زر ومن أي جهاز.
+            </p>
 
-          <div className="flex flex-wrap gap-3 pt-1">
-            {!user && (
-              <>
-                <Button size="lg" onClick={() => navigate('/register')}
-                  className="bg-white text-primary-800 shadow-xl shadow-primary-900/20 hover:bg-white/90">
-                  أنشئ حسابك مجانًا
+            <div className="mt-7 flex flex-wrap gap-3">
+              {!user ? (
+                <>
+                  <Button size="lg" onClick={() => navigate('/register')} className="border-0 bg-white text-primary-800 hover:bg-white/90">
+                    أنشئ حسابك مجانًا
+                    <ArrowLeft className="h-4 w-4" />
+                  </Button>
+                  <Button size="lg" variant="outline" onClick={() => navigate('/login')} className="border-white/30 bg-white/5 text-white hover:bg-white/15">
+                    تسجيل الدخول
+                  </Button>
+                </>
+              ) : (
+                <Button size="lg" onClick={() => navigate(dashboardPath)} className="border-0 bg-white text-primary-800 hover:bg-white/90">
+                  اذهب إلى لوحتي
+                  <ArrowLeft className="h-4 w-4" />
                 </Button>
-                <Button
-                  size="lg"
-                  variant="outline"
-                  onClick={() => navigate('/login')}
-                  className="border-white/30 text-white hover:bg-white/10"
-                >
-                  تسجيل الدخول
-                </Button>
-              </>
-            )}
-            {user && (
-              <Button
-                size="lg"
-                className="bg-white text-primary-800 shadow-xl shadow-primary-900/20 hover:bg-white/90"
-                onClick={() =>
-                  navigate(user.role === 'Admin' ? '/admin' : user.role === 'Doctor' ? '/doctor' : '/patient')
-                }
-              >
-                اذهب إلى لوحتي
-              </Button>
-            )}
+              )}
+            </div>
+
+            <div className="mt-9 grid max-w-lg grid-cols-3 gap-2.5 sm:gap-3">
+              {[
+                { value: `${specializations.length}+`, label: 'تخصص طبي' },
+                { value: `${clinicsQuery.data?.length ?? 0}`, label: 'عيادة مسجّلة' },
+                { value: '24/7', label: 'حجز أونلاين' },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-2xl bg-white/10 px-3 py-3 text-center backdrop-blur-sm ring-1 ring-white/10">
+                  <p className="text-lg font-black sm:text-xl">{stat.value}</p>
+                  <p className="mt-0.5 text-[10px] font-bold text-white/70 sm:text-[11px]">{stat.label}</p>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Stat pills */}
-          <div className="grid max-w-md grid-cols-3 gap-3 pt-4">
-            {[
-              { value: `${specializations.length}+`, label: 'تخصص طبي' },
-              { value: '30 د', label: 'متوسط الموعد' },
-              { value: '24/7', label: 'حجز أونلاين' },
-            ].map((s) => (
-              <div
-                key={s.label}
-                className="rounded-2xl bg-white/[0.12] px-3 py-3 text-center backdrop-blur-sm"
-              >
-                <p className="text-lg font-black">{s.value}</p>
-                <p className="mt-0.5 text-[11px] font-medium text-primary-100">{s.label}</p>
+          {/* Illustration: live booking preview */}
+          <div className="relative mx-auto w-full max-w-sm animate-scale-in">
+            <div className="absolute -inset-4 rounded-[2.5rem] bg-white/10 blur-2xl" />
+            <div className="relative rounded-[2rem] border border-white/20 bg-white/12 p-5 shadow-2xl backdrop-blur-xl">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2 text-sm font-black">
+                  <CalendarCheck2 className="h-4 w-4 text-teal-200" />
+                  حجز سريع
+                </div>
+                <span className="flex items-center gap-1.5 rounded-full bg-success-400/20 px-2.5 py-1 text-[10px] font-bold text-emerald-100">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse-soft" />
+                  متاح الآن
+                </span>
+              </div>
+
+              <div className="mt-5 flex items-center gap-3 rounded-2xl bg-white/15 p-4 ring-1 ring-white/10">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
+                  <Stethoscope className="h-6 w-6" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-black">اختر الطبيب المناسب</p>
+                  <p className="mt-0.5 text-xs text-white/65">تخصصات متعددة في مكان واحد</p>
+                </div>
+              </div>
+
+              <p className="mt-5 mb-2 text-[11px] font-bold text-white/65">مواعيد متاحة اليوم</p>
+              <div className="grid grid-cols-3 gap-2">
+                {['٠٩:٠٠', '١٠:٣٠', '١١:٠٠'].map((time) => (
+                  <span key={time} className="rounded-xl bg-white/15 py-2.5 text-center text-xs font-bold ring-1 ring-white/10">{time}</span>
+                ))}
+              </div>
+
+              <div className="mt-5 flex items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-3 text-xs font-bold">
+                <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                تأكيد فوري ومتابعة من لوحتك
+              </div>
+            </div>
+
+            <div className="absolute -bottom-7 -start-6 hidden animate-float items-center gap-2.5 rounded-2xl bg-surface px-4 py-3 text-ink shadow-xl ring-1 ring-line sm:flex">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-warning-50 text-warning-600 dark:bg-warning-500/15">
+                <Star className="h-4 w-4 fill-warning-500" />
+              </span>
+              <div>
+                <p className="text-xs font-black">تقييمات المرضى</p>
+                <p className="text-[10px] text-ink-muted">آراء تساعدك تختار</p>
+              </div>
+            </div>
+
+            <div className="absolute -top-7 -end-5 hidden animate-float-delayed items-center gap-2.5 rounded-2xl bg-surface px-4 py-3 text-ink shadow-xl ring-1 ring-line sm:flex">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-500/15">
+                <MapPin className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xs font-black">عياداتك القريبة</p>
+                <p className="text-[10px] text-ink-muted">اختر ما يناسبك</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Why us */}
+      <section>
+        <SectionHeading title="ليش تختار عيادة؟" description="كل اللي تحتاجه لتجربة حجز مريحة في مكان واحد" />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+          {FEATURES.map((feature) => (
+            <div key={feature.title} className="group rounded-3xl border border-line-soft bg-surface p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/10">
+              <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-2 transition-transform duration-300 group-hover:scale-110 ${feature.tone}`}>
+                <feature.icon className="h-5 w-5" />
+              </span>
+              <p className="mt-4 text-sm font-black text-ink">{feature.title}</p>
+              <p className="mt-1 text-[11px] leading-relaxed text-ink-muted sm:text-xs">{feature.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-24">
+        <SectionHeading title="ثلاث خطوات وبس" description="من البحث حتى تأكيد موعدك" />
+        <div className="grid gap-4 md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <div key={step.title} className="relative overflow-hidden rounded-3xl border border-line-soft bg-surface p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+              <span className="absolute -top-6 -end-4 text-7xl font-black text-primary-500/5 dark:text-primary-400/10">0{index + 1}</span>
+              <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
+                <step.icon className="h-5 w-5" />
+              </span>
+              <p className="relative mt-4 text-base font-black text-ink">{step.title}</p>
+              <p className="relative mt-1 text-sm leading-relaxed text-ink-muted">{step.text}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Specializations */}
+      <section id="specializations" className="scroll-mt-24">
+        <SectionHeading
+          title="التخصصات المتاحة"
+          description="اختر التخصص المناسب لحالتك وابدأ من هناك"
+          action={
+            <span className="rounded-full bg-primary-50 px-3.5 py-1.5 text-xs font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+              {specializations.length} تخصص
+            </span>
+          }
+        />
+
+        <SearchField
+          value={query}
+          onChange={setQuery}
+          label="ابحث عن تخصص"
+          placeholder="ابحث عن تخصص... (مثال: قلب، عظام)"
+          className="mb-5 max-w-sm"
+        />
+
+        {specsQuery.isPending ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="flex items-center gap-3 rounded-3xl border border-line-soft bg-surface p-5">
+                <Skeleton className="h-12 w-12 rounded-2xl" />
+                <div className="flex-1 space-y-2"><Skeleton className="h-4 w-2/3" /><Skeleton className="h-3 w-1/3" /></div>
               </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── Features strip ────────────────────── */}
-      <section className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {[
-          { icon: Stethoscope, text: 'أطباء متخصصون', color: 'text-primary-600' },
-          { icon: Clock, text: 'حجز سريع', color: 'text-emerald-600' },
-          { icon: ShieldCheck, text: 'آمن وموثوق', color: 'text-violet-600' },
-          { icon: Star, text: 'تقييمات حقيقية', color: 'text-amber-600' },
-        ].map((f) => (
-          <div
-            key={f.text}
-            className="flex flex-col items-center gap-2 rounded-2xl border border-neutral-100 bg-white p-4 text-center shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
-          >
-            <f.icon className={`h-6 w-6 ${f.color}`} />
-            <span className="text-xs font-bold text-neutral-700">{f.text}</span>
-          </div>
-        ))}
-      </section>
-
-      {/* ── Specializations ───────────────────── */}
-      <section>
-        <div className="mb-5 flex items-end justify-between">
-          <div>
-            <h2 className="text-xl font-black text-neutral-900">التخصصات المتاحة</h2>
-            <p className="mt-0.5 text-sm text-neutral-400">اختر التخصص المناسب لحالتك</p>
-          </div>
-          <span className="hidden rounded-full bg-primary-50 px-3 py-1 text-xs font-bold text-primary-600 sm:inline-block">
-            {specializations.length} تخصص
-          </span>
-        </div>
-
-        {specializations.length === 0 ? (
-          <div className="rounded-2xl bg-neutral-100 p-12 text-center">
-            <p className="font-medium text-neutral-500">لا توجد تخصصات متاحة حاليًا.</p>
+        ) : specsQuery.error ? (
+          <ErrorState error={specsQuery.error} onRetry={() => void specsQuery.refetch()} />
+        ) : filtered.length === 0 ? (
+          <div className="rounded-3xl border border-dashed border-line bg-surface/60 p-12 text-center">
+            <MousePointerClick className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
+            <p className="font-black text-ink">{query ? 'لا يوجد تخصص بهذا الاسم' : 'لا توجد تخصصات متاحة حاليًا'}</p>
+            <p className="mt-1 text-sm text-ink-muted">{query ? 'جرّب كلمة بحث أخرى.' : 'يُرجى المحاولة لاحقًا.'}</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {specializations.map((spec, i) => {
-              const Icon = SPEC_ICONS[i % SPEC_ICONS.length]
-              const gradient = SPEC_GRADIENTS[i % SPEC_GRADIENTS.length]
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((spec, index) => {
+              const Icon = SPEC_ICONS[index % SPEC_ICONS.length]
+              const gradient = SPEC_GRADIENTS[index % SPEC_GRADIENTS.length]
               return (
-                <Link key={spec.id} to={`/specializations/${spec.id}`} className="group">
-                  <div className="flex items-center justify-between rounded-2xl border border-neutral-200/80 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-100/50">
-                    <div className="flex items-center gap-3.5">
-                      <div
-                        className={`flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg ${gradient} group-hover:scale-105 transition-transform`}
-                      >
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <span className="text-[15px] font-bold text-neutral-800">{spec.name}</span>
+                <Link key={spec.id} to={`/specializations/${spec.id}`} className="group relative overflow-hidden rounded-3xl border border-line-soft bg-surface p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary-200 hover:shadow-xl hover:shadow-primary-500/10">
+                  <span className="pointer-events-none absolute -end-10 -top-10 h-32 w-32 rounded-full bg-primary-100/40 blur-2xl transition-all duration-300 group-hover:bg-primary-200/60 dark:bg-primary-500/10" />
+                  <div className="relative flex items-center gap-4">
+                    <span className={`flex h-[3.25rem] w-[3.25rem] shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6 ${gradient}`}>
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[15px] font-black text-ink transition-colors group-hover:text-primary-700 dark:group-hover:text-primary-300">{spec.name}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-ink-muted">
+                        <Users className="h-3 w-3" />
+                        استعرض أطباء التخصص
+                      </p>
                     </div>
-                    <ChevronLeft className="h-4 w-4 text-neutral-300 transition-all group-hover:-translate-x-1 group-hover:text-primary-500" />
+                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-ink-muted transition-all duration-300 group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:text-primary-600" />
                   </div>
                 </Link>
               )
@@ -187,21 +293,24 @@ export function HomePage() {
         )}
       </section>
 
-      {/* ── CTA footer ────────────────────────── */}
+      {/* CTA */}
       {!user && (
-        <section className="rounded-[2rem] bg-gradient-to-bl from-primary-50 via-primary-100/60 to-primary-50 p-10 text-center ring-1 ring-primary-200/60">
-          <h3 className="text-xl font-black text-neutral-900">جاهز تبدأ؟</h3>
-          <p className="mt-2 text-sm text-neutral-500">أنشئ حسابك كمريض وابدأ في الحجز الآن.</p>
-          <div className="mt-5 flex justify-center gap-3">
-            <Button size="lg" onClick={() => navigate('/register')}>
-              إنشاء حساب مجاني
-            </Button>
-            <Button size="lg" variant="outline" onClick={() => navigate('/login')}>
-              تسجيل الدخول
-            </Button>
+        <section className="relative overflow-hidden rounded-[2rem] border border-primary-100 bg-gradient-to-bl from-primary-50 via-surface to-primary-50 px-6 py-12 text-center dark:border-primary-500/20 dark:from-primary-500/10 dark:via-surface dark:to-primary-500/5">
+          <span className="pointer-events-none absolute -top-20 -start-16 h-56 w-56 rounded-full bg-primary-200/30 blur-3xl dark:bg-primary-500/10" />
+          <div className="relative">
+            <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
+              <HeartPulse className="h-7 w-7" />
+            </span>
+            <h2 className="text-2xl font-black text-ink">جاهز تبدأ؟</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">أنشئ حسابك كمريض وابدأ بحجز موعدك خلال دقائق.</p>
+            <div className="mt-6 flex flex-wrap justify-center gap-3">
+              <Button size="lg" onClick={() => navigate('/register')}>إنشاء حساب مجاني</Button>
+              <Button size="lg" variant="outline" onClick={() => navigate('/login')}>تسجيل الدخول</Button>
+            </div>
           </div>
         </section>
       )}
+
     </div>
   )
 }

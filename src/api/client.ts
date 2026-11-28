@@ -71,21 +71,36 @@ api.interceptors.response.use(
   },
 )
 
-// Extract a readable message from the API error
+// Extract a readable message from the API error.
+// The backend returns either a bare JSON string or PascalCase ProblemDetails.
+function firstMessage(data: unknown): string | undefined {
+  if (typeof data === 'string') return data || undefined
+  if (!data || typeof data !== 'object') return undefined
+
+  const record = data as Record<string, unknown>
+  for (const key of ['detail', 'Detail', 'error', 'Error', 'message', 'Message', 'title', 'Title']) {
+    const value = record[key]
+    if (typeof value === 'string' && value.trim()) return value
+  }
+
+  const errors = record['errors'] ?? record['Errors']
+  if (errors && typeof errors === 'object') {
+    for (const value of Object.values(errors as Record<string, unknown>)) {
+      if (Array.isArray(value) && typeof value[0] === 'string') return value[0]
+      if (typeof value === 'string' && value.trim()) return value
+    }
+  }
+  return undefined
+}
+
 export function getApiError(error: unknown, fallback = 'حصل خطأ غير متوقع'): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status
     if (status === 429) return 'عدد كبير من المحاولات، حاول بعد دقيقة'
-    const data = error.response?.data
-    if (typeof data === 'string') return data
-    if (data && typeof data === 'object') {
-      const detail =
-        (data as { detail?: string }).detail ??
-        (data as { error?: string }).error ??
-        (data as { title?: string }).title
-      if (detail) return detail
-    }
-    return error.message
+    const message = firstMessage(error.response?.data)
+    if (message) return message
+    return status ? `حدث خطأ في الطلب (${status})` : error.message
   }
+  if (error instanceof Error && error.message) return error.message
   return fallback
 }

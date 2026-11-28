@@ -40,10 +40,19 @@ export async function cancelAppointment(appointmentId: number): Promise<void> {
   await api.delete(`/appointments/${appointmentId}/cancel`)
 }
 
-export async function completeAppointment(appointmentId: number): Promise<void> {
+export async function completeAppointment(appointmentId: number, notes: string): Promise<void> {
   await api.put(`/appointments/${appointmentId}/complete`, {
     appointmentId,
+    notes,
   })
+}
+
+export async function confirmAppointment(appointmentId: number): Promise<void> {
+  await api.put(`/appointments/${appointmentId}/confirm`)
+}
+
+export async function markAppointmentNoShow(appointmentId: number): Promise<void> {
+  await api.put(`/appointments/${appointmentId}/no-show`)
 }
 
 export async function rescheduleAppointment(

@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { Plus, Tags } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Plus, SearchX, Sparkles, Tags } from 'lucide-react'
 import { getApiError } from '../../api/client'
 import { createSpecialization, getSpecializations } from '../../api/specializations'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
 import { Input } from '../../components/ui/input'
-import { FullPageSpinner } from '../../components/ui/spinner'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ErrorState } from '../../components/ui/States'
+import { SearchField } from '../../components/ui/SearchField'
+import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 
 const GRADIENTS = [
@@ -23,100 +26,111 @@ export function ManageSpecializationsPage() {
   const { toast } = useToast()
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['specializations'],
-    queryFn: () => getSpecializations(1, 50),
-  })
+  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
 
   const create = useMutation({
     mutationFn: createSpecialization,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['specializations'] })
+      void queryClient.invalidateQueries({ queryKey: ['specializations'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
       setName('')
       setError(null)
       toast('تمت إضافة التخصص بنجاح')
     },
-    onError: (err) => setError(getApiError(err, 'فشل إضافة التخصص')),
+    onError: (error) => setError(getApiError(error, 'فشل إضافة التخصص')),
   })
 
-  if (isLoading) return <FullPageSpinner />
+  const items = useMemo(() => {
+    const term = query.trim()
+    const list = specsQuery.data?.items ?? []
+    return term ? list.filter((spec) => spec.name.includes(term) || spec.name.toLowerCase().includes(term.toLowerCase())) : list
+  }, [query, specsQuery.data])
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-neutral-900">
-          <Tags className="h-6 w-6 text-primary-600" />
-          التخصصات الطبية
-        </h1>
-        <p className="mt-0.5 text-sm text-neutral-400">
-          أضف وادارة التخصصات المتاحة في العيادة
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="إدارة النظام"
+        title="التخصصات الطبية"
+        description="أضف التخصصات المتاحة في العيادة ونظّم الأقسام الطبية."
+        icon={<Tags className="h-6 w-6" />}
+        actions={
+          <span className="rounded-full bg-primary-50 px-4 py-2 text-sm font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+            {specsQuery.data?.totalCount ?? 0} تخصص
+          </span>
+        }
+      />
 
-      <Card>
-        <CardContent className="space-y-4 p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
+      <Card className="relative overflow-hidden">
+        <span className="pointer-events-none absolute -top-16 -start-10 h-48 w-48 rounded-full bg-primary-100/40 blur-3xl dark:bg-primary-500/10" />
+        <CardContent className="relative p-6">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
               <Plus className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="font-bold text-neutral-900">إضافة تخصص جديد</h2>
-              <p className="text-xs text-neutral-400">مثال: قلب وأوعية دموية، عظام، أسنان</p>
+              <h2 className="text-lg font-black text-ink">إضافة تخصص جديد</h2>
+              <p className="mt-0.5 text-sm text-ink-muted">مثال: قلب وأوعية دموية، عظام، أسنان</p>
             </div>
           </div>
 
           {error && (
-            <div className="rounded-xl bg-danger-50 p-3.5 text-sm font-medium text-danger-600 ring-1 ring-inset ring-danger-100">
-              {error}
-            </div>
+            <p role="alert" className="mt-4 rounded-xl bg-danger-50 p-3.5 text-sm font-bold text-danger-600 dark:bg-danger-500/10 dark:text-danger-400">{error}</p>
           )}
 
           <form
-            className="flex flex-col gap-3 sm:flex-row sm:items-end"
-            onSubmit={(e) => {
-              e.preventDefault()
-              create.mutate({ name })
-            }}
+            className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start"
+            onSubmit={(event) => { event.preventDefault(); setError(null); create.mutate({ name }) }}
           >
             <Input
               label="اسم التخصص"
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(event) => setName(event.target.value)}
               placeholder="مثال: قلب وأوعية دموية"
-              className="sm:max-w-96"
+              maxLength={100}
+              className="sm:max-w-md"
             />
-            <Button type="submit" loading={create.isPending} disabled={!name.trim()}>
-              <Plus className="h-4 w-4" />
+            <Button type="submit" className="sm:mt-6" loading={create.isPending} disabled={!name.trim()} icon={<Plus className="h-4 w-4" />}>
               إضافة التخصص
             </Button>
           </form>
         </CardContent>
       </Card>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {(data?.items ?? []).map((spec, i) => (
-          <div
-            key={spec.id}
-            className="flex items-center gap-3.5 rounded-2xl border border-neutral-200/80 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-md"
-          >
-            <span
-              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg ${GRADIENTS[i % GRADIENTS.length]}`}
-            >
-              <Tags className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate font-bold text-neutral-800">{spec.name}</p>
-              <p className="text-xs font-medium text-neutral-400">رقم {spec.id}</p>
-            </div>
-          </div>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-lg font-black text-ink">
+          <Sparkles className="h-5 w-5 text-primary-500" />
+          التخصصات المسجلة
+        </h2>
+        <SearchField value={query} onChange={setQuery} label="ابحث عن تخصص" placeholder="ابحث عن تخصص..." className="w-full sm:max-w-xs" />
       </div>
 
-      {(data?.items ?? []).length === 0 && (
-        <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-12 text-center">
-          <Tags className="mx-auto mb-2 h-7 w-7 text-neutral-300" />
-          <p className="text-sm font-medium text-neutral-400">لا توجد تخصصات بعد. أضف أول تخصص.</p>
+      {specsQuery.isPending ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-20 rounded-2xl" />)}
+        </div>
+      ) : specsQuery.error ? (
+        <ErrorState error={specsQuery.error} onRetry={() => void specsQuery.refetch()} />
+      ) : items.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-line bg-surface/60 py-12 text-center">
+          <SearchX className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
+          <p className="font-black text-ink">{query ? 'لا يوجد تخصص بهذا الاسم' : 'لا توجد تخصصات بعد'}</p>
+          <p className="mt-1 text-sm text-ink-muted">{query ? 'جرّب كلمة أخرى.' : 'أضف أول تخصص من النموذج أعلاه.'}</p>
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {items.map((spec, index) => (
+            <div key={spec.id} className="group relative flex items-center gap-3.5 overflow-hidden rounded-2xl border border-line-soft bg-surface p-4 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg">
+              <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-lg transition-transform group-hover:scale-105 ${GRADIENTS[index % GRADIENTS.length]}`}>
+                <Tags className="h-5 w-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-black text-ink">{spec.name}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-ink-muted">رقم {spec.id}</p>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>

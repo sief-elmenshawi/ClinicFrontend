@@ -99,6 +99,8 @@ export interface CreatePatientCommand {
   fullName: string
   email: string
   password: string
+  dateOfBirth: string
+  medicalHistory: string | null
 }
 
 // ── Appointments ────────────────────────────────────
@@ -136,6 +138,68 @@ export interface RateDoctorCommand {
   appointmentId: number
   score: number
   comment: string | null
+}
+
+// ── Admin dashboard ─────────────────────────────────
+export interface DashboardOverviewDto {
+  totalAppointments: number
+  pendingCount: number
+  confirmedCount: number
+  completedCount: number
+  cancelledCount: number
+  noShowCount: number
+  doctorsScheduled: number
+  doctorsWorking: number
+  doctorsFree: number
+  doctorsAbsent: number
+  clinicsCount: number
+  doctorsCount: number
+  patientsCount: number
+  todayRevenue: number
+}
+
+export interface WaitingListItemDto {
+  id: number
+  patientName: string
+  doctorName: string
+  clinicName: string
+  appointmentDateTime: string
+  createdAt: string
+}
+
+export interface DoctorDayStatusDto {
+  doctorId: number
+  doctorName: string
+  specializationName: string
+  consultationFee: number
+  startTime: string | null
+  endTime: string | null
+  slotDurationMinutes: number
+  bookedCount: number
+  availableCount: number
+  status: 'Working' | 'Free' | 'Absent' | 'Off'
+}
+
+export interface AdminDashboardDto {
+  date: string
+  overview: DashboardOverviewDto
+  waitingList: WaitingListItemDto[]
+  doctorsToday: DoctorDayStatusDto[]
+}
+
+// ── Notifications ───────────────────────────────────
+export interface NotificationDto {
+  id: number
+  type: string
+  message: string
+  appointmentId: number | null
+  isRead: boolean
+  createdAt: string
+}
+
+export interface NotificationsResultDto {
+  unreadCount: number
+  items: NotificationDto[]
 }
 
 // ── Roles ───────────────────────────────────────────

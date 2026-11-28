@@ -25,15 +25,15 @@ npm install
 npm run dev
 ```
 
-The dev server runs on `http://localhost:5173`. API requests are proxied through
-the Vite dev proxy (`/api` → `http://localhost:5136`), so no CORS configuration
-is needed locally.
+The dev server runs on `http://localhost:5173`. API requests use the same-origin
+`/api` path and are proxied by Vite to `http://localhost:5136`, so no CORS
+configuration is needed locally (the backend already allows `http://localhost:5173`).
 
 ### Environment
 
 | Variable | Default | Description |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | `http://localhost:5136` | Backend base URL (override for production) |
+| `VITE_API_BASE_URL` | unset | Optional backend origin (e.g. `https://api.example.com`). When unset, requests use same-origin `/api`. In dev, the Vite proxy targets `http://localhost:5136`; in production, set this to the deployed backend origin. |
 
 ## Features
 
@@ -43,15 +43,23 @@ is needed locally.
   `/api/auth/refresh` call on 401 and replays the failed request with the new
   access token.
 - **Role-specific dashboards** — each role lands on a tailored screen: admins
-  see system-wide stats, doctors see their daily schedule, and patients see
-  their own appointments.
+  see live stats from `GET /api/AdminDashboard`, doctors see their daily
+  schedule, and patients see their own appointments.
 - **Appointment lifecycle** — create, reschedule, cancel, confirm, complete,
-  mark no-show, and rate after completion.
+  mark no-show, and rate after completion. Doctor actions collect the required
+  completion notes; patient actions enforce the backend's rating and date rules.
 - **Doctor management** — view by specialization, browse available time slots,
-  configure working hours and unavailability.
-- **RTL Arabic UI** — full right-to-left layout for all user-facing screens.
+  configure working hours and unavailability, with 10–120 minute slot durations.
+- **RTL Arabic UI** — full right-to-left layout with Cairo typography, responsive
+  grids, mobile navigation, skeleton loaders, empty/error states, and accessible
+  modals instead of native dialogs.
+- **Light / dark theme** — semantic design tokens with a persisted toggle
+  (`clinic.theme`) available across public and protected layouts.
+- **Notifications** — doctors receive backend notifications with unread counts
+  and a "mark all as read" action.
 - **Verified forms** — Zod schemas at the type level; user-facing validation
-  errors come directly from the backend without duplication.
+  errors come directly from the backend (including PascalCase `ProblemDetails`
+  and nested validation messages) without duplication.
 
 ## Scripts
 
@@ -67,7 +75,7 @@ is needed locally.
 ```
 src/
   api/          # Axios client, typed endpoints, request/response types
-  components/   # Shared UI components (cards, tables, forms, dialogs)
+  components/   # layouts/ and ui/ (cards, forms, modals, states, theme, notifications)
   hooks/        # Reusable query hooks (useCurrentPatient, useCurrentDoctor)
   lib/          # Helpers: toast utility, API error extraction, date/status formatting
   pages/        # Route-level views per role (admin, doctor, patient)

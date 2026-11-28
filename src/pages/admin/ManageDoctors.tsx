@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
   CalendarOff,
   ChevronDown,
   Clock,
+  Filter,
   Plus,
+  SearchX,
   Trash2,
   UserRoundPlus,
+  Users,
   Wallet,
 } from 'lucide-react'
 import {
@@ -15,15 +18,21 @@ import {
   createDoctor,
   deleteDoctor,
   getAllDoctors,
+  type DoctorListItemDto,
 } from '../../api/doctors'
 import { getSpecializations } from '../../api/specializations'
 import { getApiError } from '../../api/client'
-import { Button } from '../../components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card'
-import { Input } from '../../components/ui/input'
 import { Avatar } from '../../components/ui/avatar'
-import { FullPageSpinner } from '../../components/ui/spinner'
+import { Button } from '../../components/ui/button'
+import { Card, CardContent } from '../../components/ui/card'
+import { Input } from '../../components/ui/input'
+import { Modal } from '../../components/ui/Modal'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { ErrorState, EmptyState } from '../../components/ui/States'
+import { SearchField } from '../../components/ui/SearchField'
+import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
+import { cn } from '../../lib/utils'
 
 const DAY_OPTIONS = [
   { value: 0, label: 'الأحد' },
@@ -35,372 +44,352 @@ const DAY_OPTIONS = [
   { value: 6, label: 'السبت' },
 ]
 
-const SELECT_CLASS =
-  'h-10 w-full rounded-xl border border-neutral-200 bg-white px-3 pe-9 text-sm text-neutral-800 shadow-sm transition-all focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/15 appearance-none'
+const INPUT_CLASS =
+  'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink shadow-sm outline-none transition-all placeholder:font-normal placeholder:text-ink-muted hover:border-primary-300 focus:border-primary-400 focus:ring-4 focus:ring-primary-500/12'
+
+function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn('block space-y-1.5', className)}>
+      <span className="block text-xs font-black text-ink-soft">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+const EMPTY_DOCTOR_FORM = {
+  fullName: '',
+  email: '',
+  password: '',
+  specializationId: '',
+  consultationFee: '',
+}
 
 export function ManageDoctorsPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
-  const specsQuery = useQuery({
-    queryKey: ['specializations'],
-    queryFn: () => getSpecializations(1, 50),
-  })
+  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
+  const doctorsQuery = useQuery({ queryKey: ['doctors', 'all'], queryFn: () => getAllDoctors(1, 100) })
 
-  const doctorsQuery = useQuery({
-    queryKey: ['doctors', 'all'],
-    queryFn: () => getAllDoctors(1, 100),
-  })
+  const [query, setQuery] = useState('')
+  const [specFilter, setSpecFilter] = useState('all')
+  const [createOpen, setCreateOpen] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
+  const [doctorForm, setDoctorForm] = useState(EMPTY_DOCTOR_FORM)
+
+  const [activeDoctor, setActiveDoctor] = useState<number | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<DoctorListItemDto | null>(null)
+  const [hourForm, setHourForm] = useState({ dayOfWeek: 0, startTime: '09:00', endTime: '17:00', slotDurationMinutes: 30 })
+  const [unavailForm, setUnavailForm] = useState({ date: '', reason: '' })
 
   const invalidateDoctors = () => {
-    queryClient.invalidateQueries({ queryKey: ['doctors', 'all'] })
-    queryClient.invalidateQueries({ queryKey: ['slots'] })
+    void queryClient.invalidateQueries({ queryKey: ['doctors', 'all'] })
+    void queryClient.invalidateQueries({ queryKey: ['slots'] })
+    void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
   }
 
-  // ── Create Doctor ─────────────────────────────
-  const [doctorForm, setDoctorForm] = useState({
-    fullName: '',
-    email: '',
-    password: '',
-    specializationId: '',
-    consultationFee: '',
-  })
-  const [createError, setCreateError] = useState<string | null>(null)
-
-  const createDoctorMutation = useMutation({
+  const createMutation = useMutation({
     mutationFn: createDoctor,
     onSuccess: () => {
       invalidateDoctors()
-      setDoctorForm({ fullName: '', email: '', password: '', specializationId: '', consultationFee: '' })
+      setDoctorForm(EMPTY_DOCTOR_FORM)
       setCreateError(null)
+      setCreateOpen(false)
       toast('تمت إضافة الطبيب بنجاح')
     },
-    onError: (err) => setCreateError(getApiError(err, 'فشل إضافة الطبيب')),
+    onError: (error) => setCreateError(getApiError(error, 'فشل إضافة الطبيب')),
   })
-
-  const handleCreateDoctor = (e: React.FormEvent) => {
-    e.preventDefault()
-    createDoctorMutation.mutate({
-      fullName: doctorForm.fullName,
-      email: doctorForm.email,
-      password: doctorForm.password,
-      specializationId: Number(doctorForm.specializationId),
-      consultationFee: Number(doctorForm.consultationFee),
-    })
-  }
-
-  // ── Working hours / Unavailability / Delete ───
-  const [activeDoctor, setActiveDoctor] = useState<number | null>(null)
-  const [hourForm, setHourForm] = useState({ dayOfWeek: '0', startTime: '09:00', endTime: '17:00', slotDurationMinutes: '30' })
-  const [unavailForm, setUnavailForm] = useState({ date: '', reason: '' })
 
   const deleteMutation = useMutation({
     mutationFn: deleteDoctor,
     onSuccess: () => {
       invalidateDoctors()
+      setDeleteTarget(null)
       toast('تم حذف الطبيب')
     },
-    onError: (err) => toast(getApiError(err, 'فشل حذف الطبيب'), 'error'),
+    onError: (error) => toast(getApiError(error, 'فشل حذف الطبيب'), 'error'),
   })
 
   const workingHourMutation = useMutation({
     mutationFn: addWorkingHour,
-    onSuccess: () => toast('تمت إضافة ساعات العمل'),
-    onError: (err) => toast(getApiError(err, 'فشل إضافة ساعات العمل'), 'error'),
+    onSuccess: () => {
+      invalidateDoctors()
+      toast('تمت إضافة ساعات العمل')
+    },
+    onError: (error) => toast(getApiError(error, 'فشل إضافة ساعات العمل'), 'error'),
   })
 
   const unavailMutation = useMutation({
     mutationFn: addUnavailability,
     onSuccess: () => {
-      toast('تم تسجيل الإجازة')
+      invalidateDoctors()
       setUnavailForm({ date: '', reason: '' })
+      toast('تم تسجيل الإجازة')
     },
-    onError: (err) => toast(getApiError(err, 'فشل تسجيل الإجازة'), 'error'),
+    onError: (error) => toast(getApiError(error, 'فشل تسجيل الإجازة'), 'error'),
   })
 
-  if (specsQuery.isLoading || doctorsQuery.isLoading) return <FullPageSpinner />
-
   const specializations = specsQuery.data?.items ?? []
-  const doctors = doctorsQuery.data?.items ?? []
+  const allDoctors = doctorsQuery.data?.items ?? []
+  const term = query.trim()
+  const doctors = allDoctors.filter((doctor) => {
+    const matchesQuery = !term || doctor.fullName.includes(term) || doctor.fullName.toLowerCase().includes(term.toLowerCase()) || doctor.specializationName.includes(term)
+    const matchesSpec = specFilter === 'all' || String(doctor.specializationName) === specFilter
+    return matchesQuery && matchesSpec
+  })
 
   const toggleDoctor = (id: number) => {
-    setActiveDoctor((cur) => (cur === id ? null : id))
-    setHourForm({ dayOfWeek: '0', startTime: '09:00', endTime: '17:00', slotDurationMinutes: '30' })
+    setActiveDoctor((current) => (current === id ? null : id))
+    setHourForm({ dayOfWeek: 0, startTime: '09:00', endTime: '17:00', slotDurationMinutes: 30 })
     setUnavailForm({ date: '', reason: '' })
   }
 
+  const isLoading = specsQuery.isPending || doctorsQuery.isPending
+  const error = specsQuery.error ?? doctorsQuery.error
+
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-black text-neutral-900">
-          <UserRoundPlus className="h-6 w-6 text-primary-600" />
-          إدارة الأطباء
-        </h1>
-        <p className="mt-0.5 text-sm text-neutral-400">
-          أضف أطباء جدد وحدد ساعات العمل والإجازات لكل طبيب
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="إدارة النظام"
+        title="إدارة الأطباء"
+        description="أضف أطباء جدد واضبط ساعات العمل والإجازات لكل طبيب."
+        icon={<UserRoundPlus className="h-6 w-6" />}
+        actions={
+          <Button onClick={() => { setCreateError(null); setCreateOpen(true) }} icon={<Plus className="h-4 w-4" />}>
+            إضافة طبيب
+          </Button>
+        }
+      />
 
-      {createError && (
-        <div className="rounded-xl bg-danger-50 p-3.5 text-sm font-medium text-danger-600 ring-1 ring-inset ring-danger-100">
-          {createError}
+      {isLoading ? (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-28 rounded-3xl" />)}
         </div>
+      ) : error ? (
+        <ErrorState error={error} onRetry={() => { void specsQuery.refetch(); void doctorsQuery.refetch() }} />
+      ) : (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <SearchField value={query} onChange={setQuery} label="ابحث عن طبيب" placeholder="ابحث باسم الطبيب أو التخصص..." className="flex-1" />
+            <label className="flex items-center gap-2 text-sm font-bold text-ink-soft">
+              <Filter className="h-4 w-4 text-primary-500" />
+              <span className="sr-only">تصفية حسب التخصص</span>
+              <select value={specFilter} onChange={(event) => setSpecFilter(event.target.value)} className={cn(INPUT_CLASS, 'sm:w-56')}>
+                <option value="all">كل التخصصات</option>
+                {specializations.map((spec) => <option key={spec.id} value={spec.name}>{spec.name}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
+            <Users className="h-4 w-4 text-primary-500" />
+            {doctors.length} من {allDoctors.length} طبيب
+          </div>
+
+          {doctors.length === 0 ? (
+            allDoctors.length === 0 ? (
+              <EmptyState icon={UserRoundPlus} title="لا يوجد أطباء بعد" description="ابدأ بإضافة أول طبيب إلى العيادة." action={<Button onClick={() => setCreateOpen(true)} icon={<Plus className="h-4 w-4" />}>إضافة طبيب</Button>} />
+            ) : (
+              <div className="rounded-3xl border border-dashed border-line bg-surface/60 py-12 text-center">
+                <SearchX className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
+                <p className="font-black text-ink">لا توجد نتائج مطابقة</p>
+                <p className="mt-1 text-sm text-ink-muted">جرّب كلمة بحث أو تخصصًا آخر.</p>
+              </div>
+            )
+          ) : (
+            <div className="space-y-4">
+              {doctors.map((doctor) => (
+                <Card key={doctor.id} className="overflow-hidden">
+                  <CardContent className="p-5 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <Avatar name={doctor.fullName} size="lg" />
+                        <div className="min-w-0">
+                          <p className="truncate text-base font-black text-ink">د. {doctor.fullName}</p>
+                          <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold text-ink-muted">
+                            <span>{doctor.specializationName}</span>
+                            <span className="h-1 w-1 rounded-full bg-ink-muted" />
+                            <span className="flex items-center gap-1 font-black text-success-600 dark:text-success-400">
+                              <Wallet className="h-3.5 w-3.5" />
+                              {doctor.consultationFee} ج
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button size="sm" variant="outline" onClick={() => toggleDoctor(doctor.id)} icon={<Clock className="h-4 w-4" />}>
+                          ساعات العمل
+                          <ChevronDown className={cn('h-4 w-4 transition-transform', activeDoctor === doctor.id && 'rotate-180')} />
+                        </Button>
+                        <Button size="sm" variant="danger" onClick={() => setDeleteTarget(doctor)} icon={<Trash2 className="h-4 w-4" />}>
+                          حذف
+                        </Button>
+                      </div>
+                    </div>
+
+                    {activeDoctor === doctor.id && (
+                      <div className="mt-5 grid animate-fade-in gap-4 border-t border-line-soft pt-5 lg:grid-cols-2">
+                        <div className="space-y-4 rounded-2xl bg-surface-2 p-4">
+                          <h3 className="flex items-center gap-2 text-sm font-black text-ink">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><Clock className="h-4 w-4" /></span>
+                            إضافة ساعات عمل
+                          </h3>
+                          <div>
+                            <p className="mb-2 text-xs font-black text-ink-soft">اليوم</p>
+                            <div className="flex flex-wrap gap-1.5">
+                              {DAY_OPTIONS.map((day) => (
+                                <button
+                                  key={day.value}
+                                  type="button"
+                                  onClick={() => setHourForm((form) => ({ ...form, dayOfWeek: day.value }))}
+                                  className={cn(
+                                    'rounded-lg px-2.5 py-1.5 text-[11px] font-black transition-colors',
+                                    hourForm.dayOfWeek === day.value
+                                      ? 'bg-primary-600 text-white shadow-sm'
+                                      : 'bg-surface text-ink-muted hover:text-primary-600',
+                                  )}
+                                >
+                                  {day.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <Field label="البداية">
+                              <input type="time" className={INPUT_CLASS} value={hourForm.startTime} onChange={(event) => setHourForm((form) => ({ ...form, startTime: event.target.value }))} />
+                            </Field>
+                            <Field label="النهاية">
+                              <input type="time" className={INPUT_CLASS} value={hourForm.endTime} onChange={(event) => setHourForm((form) => ({ ...form, endTime: event.target.value }))} />
+                            </Field>
+                            <Field label="الموعد (د)">
+                              <input type="number" min={10} max={120} className={INPUT_CLASS} value={hourForm.slotDurationMinutes} onChange={(event) => setHourForm((form) => ({ ...form, slotDurationMinutes: Number(event.target.value) }))} />
+                            </Field>
+                          </div>
+                          <Button
+                            size="sm"
+                            loading={workingHourMutation.isPending}
+                            onClick={() => workingHourMutation.mutate({
+                              doctorId: doctor.id,
+                              dayOfWeek: hourForm.dayOfWeek,
+                              startTime: `${hourForm.startTime}:00`,
+                              endTime: `${hourForm.endTime}:00`,
+                              slotDurationMinutes: hourForm.slotDurationMinutes,
+                            })}
+                          >
+                            حفظ ساعات العمل
+                          </Button>
+                        </div>
+
+                        <div className="space-y-4 rounded-2xl bg-danger-50/60 p-4 ring-1 ring-inset ring-danger-100 dark:bg-danger-500/5 dark:ring-danger-500/15">
+                          <h3 className="flex items-center gap-2 text-sm font-black text-ink">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-danger-500 shadow-sm"><CalendarOff className="h-4 w-4" /></span>
+                            تسجيل إجازة
+                          </h3>
+                          <div className="grid gap-2 sm:grid-cols-2">
+                            <Field label="التاريخ">
+                              <input
+                                type="date"
+                                min={new Date().toISOString().slice(0, 10)}
+                                className={INPUT_CLASS}
+                                value={unavailForm.date}
+                                onChange={(event) => setUnavailForm((form) => ({ ...form, date: event.target.value }))}
+                              />
+                            </Field>
+                            <Field label="السبب (اختياري)">
+                              <input
+                                maxLength={300}
+                                className={INPUT_CLASS}
+                                placeholder="مثال: إجازة سنوية"
+                                value={unavailForm.reason}
+                                onChange={(event) => setUnavailForm((form) => ({ ...form, reason: event.target.value }))}
+                              />
+                            </Field>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            loading={unavailMutation.isPending}
+                            disabled={!unavailForm.date}
+                            onClick={() => unavailMutation.mutate({ doctorId: doctor.id, date: unavailForm.date, reason: unavailForm.reason || null })}
+                          >
+                            تسجيل الإجازة
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </>
       )}
 
-      {/* Create doctor */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-              <Plus className="h-5 w-5" />
-            </span>
-            إضافة طبيب جديد
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={handleCreateDoctor}
-            className="grid grid-cols-1 gap-4 rounded-2xl bg-neutral-50/60 p-5 sm:grid-cols-2 lg:grid-cols-3 ring-1 ring-inset ring-neutral-100"
-          >
-            <Input
-              label="الاسم الكامل"
-              value={doctorForm.fullName}
-              onChange={(e) => setDoctorForm({ ...doctorForm, fullName: e.target.value })}
-              placeholder="د. أحمد محمد"
-              required
-            />
-            <Input
-              label="البريد الإلكتروني"
-              type="email"
-              value={doctorForm.email}
-              onChange={(e) => setDoctorForm({ ...doctorForm, email: e.target.value })}
-              placeholder="doctor@clinic.com"
-              required
-            />
-            <Input
-              label="كلمة المرور"
-              type="password"
-              value={doctorForm.password}
-              onChange={(e) => setDoctorForm({ ...doctorForm, password: e.target.value })}
-              placeholder="••••••••"
-              required
-            />
-            <label className="space-y-1.5">
-              <span className="block text-sm font-semibold text-neutral-700">التخصص</span>
-              <div className="relative">
-                <select
-                  className={SELECT_CLASS}
-                  value={doctorForm.specializationId}
-                  onChange={(e) => setDoctorForm({ ...doctorForm, specializationId: e.target.value })}
-                  required
-                >
-                  <option value="" disabled>
-                    اختر التخصص
-                  </option>
-                  {specializations.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute inset-y-0 end-3 my-auto h-4 w-4 text-neutral-400" />
-              </div>
-            </label>
-            <Input
-              label="رسوم الكشف (ج)"
-              type="number"
-              min={0}
-              icon={<Wallet className="h-4 w-4" />}
-              value={doctorForm.consultationFee}
-              onChange={(e) => setDoctorForm({ ...doctorForm, consultationFee: e.target.value })}
-              placeholder="200"
-              required
-            />
-            <div className="flex items-end">
-              <Button type="submit" className="w-full" loading={createDoctorMutation.isPending}>
-                <Plus className="h-4 w-4" />
-                إضافة الطبيب
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Doctor list */}
-      <div className="space-y-3">
-        <span className="text-sm font-bold text-neutral-500">الأطباء ({doctors.length})</span>
-        {doctors.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-neutral-200 bg-white p-12 text-center">
-            <p className="text-sm font-medium text-neutral-400">لا يوجد أطباء بعد.</p>
+      {/* Create doctor modal */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="إضافة طبيب جديد"
+        description="أنشئ حساب الطبيب وحدد تخصصه ورسوم الكشف"
+        size="lg"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>إلغاء</Button>
+            <Button form="create-doctor-form" type="submit" loading={createMutation.isPending} icon={<Plus className="h-4 w-4" />}>إضافة الطبيب</Button>
+          </>
+        }
+      >
+        <form
+          id="create-doctor-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            setCreateError(null)
+            createMutation.mutate({
+              fullName: doctorForm.fullName,
+              email: doctorForm.email,
+              password: doctorForm.password,
+              specializationId: Number(doctorForm.specializationId),
+              consultationFee: Number(doctorForm.consultationFee),
+            })
+          }}
+          className="space-y-4"
+        >
+          {createError && <p role="alert" className="rounded-xl bg-danger-50 p-3 text-sm font-bold text-danger-600 dark:bg-danger-500/10 dark:text-danger-400">{createError}</p>}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="الاسم الكامل" required value={doctorForm.fullName} onChange={(event) => setDoctorForm((form) => ({ ...form, fullName: event.target.value }))} placeholder="د. أحمد محمد" />
+            <Input label="البريد الإلكتروني" type="email" required value={doctorForm.email} onChange={(event) => setDoctorForm((form) => ({ ...form, email: event.target.value }))} placeholder="doctor@clinic.com" />
+            <Input label="كلمة المرور" type="password" required minLength={6} value={doctorForm.password} onChange={(event) => setDoctorForm((form) => ({ ...form, password: event.target.value }))} placeholder="6 أحرف على الأقل" />
+            <Input label="رسوم الكشف (ج)" type="number" required min={0} icon={<Wallet className="h-4 w-4" />} value={doctorForm.consultationFee} onChange={(event) => setDoctorForm((form) => ({ ...form, consultationFee: event.target.value }))} placeholder="200" />
+            <Field label="التخصص" className="sm:col-span-2">
+              <select required className={INPUT_CLASS} value={doctorForm.specializationId} onChange={(event) => setDoctorForm((form) => ({ ...form, specializationId: event.target.value }))}>
+                <option value="" disabled>اختر التخصص</option>
+                {specializations.map((spec) => <option key={spec.id} value={spec.id}>{spec.name}</option>)}
+              </select>
+            </Field>
           </div>
-        ) : (
-          doctors.map((doctor) => (
-            <Card key={doctor.id} className="overflow-hidden">
-              <CardContent className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3.5">
-                    <Avatar name={doctor.fullName} size="lg" />
-                    <div>
-                      <p className="font-bold text-neutral-900">د. {doctor.fullName}</p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-medium text-neutral-400">
-                        <span>{doctor.specializationName}</span>
-                        <span className="h-1 w-1 rounded-full bg-neutral-300" />
-                        <span className="font-bold text-success-600">{doctor.consultationFee} ج</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => toggleDoctor(doctor.id)}
-                    >
-                      <Clock className="h-4 w-4" />
-                      ساعات العمل
-                      <ChevronDown
-                        className={`h-4 w-4 transition-transform ${activeDoctor === doctor.id ? 'rotate-180' : ''}`}
-                      />
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      loading={deleteMutation.isPending}
-                      onClick={() => {
-                        if (confirm(`هل تريد حذف د. ${doctor.fullName}؟`)) {
-                          deleteMutation.mutate(doctor.id)
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                      حذف
-                    </Button>
-                  </div>
-                </div>
+        </form>
+      </Modal>
 
-                {activeDoctor === doctor.id && (
-                  <div className="mt-5 grid grid-cols-1 gap-4 border-t border-neutral-100 pt-5 lg:grid-cols-2 animate-fade-in">
-                    {/* Working hours */}
-                    <div className="space-y-3 rounded-2xl bg-neutral-50/60 p-5 ring-1 ring-inset ring-neutral-100">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-800">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
-                          <Clock className="h-4 w-4" />
-                        </span>
-                        إضافة ساعات عمل
-                      </h3>
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">اليوم</span>
-                          <div className="relative">
-                            <select
-                              className={SELECT_CLASS + ' h-9'}
-                              value={hourForm.dayOfWeek}
-                              onChange={(e) => setHourForm({ ...hourForm, dayOfWeek: e.target.value })}
-                            >
-                              {DAY_OPTIONS.map((d) => (
-                                <option key={d.value} value={d.value}>
-                                  {d.label}
-                                </option>
-                              ))}
-                            </select>
-                            <ChevronDown className="pointer-events-none absolute inset-y-0 end-3 my-auto h-4 w-4 text-neutral-400" />
-                          </div>
-                        </label>
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">مدة الموعد (دقيقة)</span>
-                          <input
-                            type="number"
-                            min={5}
-                            className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm shadow-sm transition-all focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
-                            value={hourForm.slotDurationMinutes}
-                            onChange={(e) => setHourForm({ ...hourForm, slotDurationMinutes: e.target.value })}
-                          />
-                        </label>
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">البداية</span>
-                          <input
-                            type="time"
-                            className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm shadow-sm transition-all focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
-                            value={hourForm.startTime}
-                            onChange={(e) => setHourForm({ ...hourForm, startTime: e.target.value })}
-                          />
-                        </label>
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">النهاية</span>
-                          <input
-                            type="time"
-                            className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm shadow-sm transition-all focus:border-primary-400 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
-                            value={hourForm.endTime}
-                            onChange={(e) => setHourForm({ ...hourForm, endTime: e.target.value })}
-                          />
-                        </label>
-                      </div>
-                      <Button
-                        size="sm"
-                        loading={workingHourMutation.isPending}
-                        onClick={() =>
-                          workingHourMutation.mutate({
-                            doctorId: doctor.id,
-                            dayOfWeek: Number(hourForm.dayOfWeek),
-                            startTime: hourForm.startTime + ':00',
-                            endTime: hourForm.endTime + ':00',
-                            slotDurationMinutes: Number(hourForm.slotDurationMinutes),
-                          })
-                        }
-                      >
-                        حفظ ساعات العمل
-                      </Button>
-                    </div>
-
-                    {/* Unavailability */}
-                    <div className="space-y-3 rounded-2xl bg-danger-50/40 p-5 ring-1 ring-inset ring-danger-100">
-                      <h3 className="flex items-center gap-2 text-sm font-bold text-neutral-800">
-                        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-danger-500 shadow-sm">
-                          <CalendarOff className="h-4 w-4" />
-                        </span>
-                        إجازة الطبيب
-                      </h3>
-                      <div className="grid grid-cols-2 gap-3">
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">التاريخ</span>
-                          <input
-                            type="date"
-                            className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm shadow-sm transition-all focus:border-danger-400 focus:outline-none focus:ring-4 focus:ring-danger-500/15"
-                            value={unavailForm.date}
-                            onChange={(e) => setUnavailForm({ ...unavailForm, date: e.target.value })}
-                          />
-                        </label>
-                        <label className="space-y-1.5">
-                          <span className="block text-xs font-semibold text-neutral-700">السبب (اختياري)</span>
-                          <input
-                            className="h-9 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm shadow-sm transition-all focus:border-danger-400 focus:outline-none focus:ring-4 focus:ring-danger-500/15"
-                            value={unavailForm.reason}
-                            onChange={(e) => setUnavailForm({ ...unavailForm, reason: e.target.value })}
-                          />
-                        </label>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        loading={unavailMutation.isPending}
-                        disabled={!unavailForm.date}
-                        onClick={() =>
-                          unavailMutation.mutate({
-                            doctorId: doctor.id,
-                            date: unavailForm.date,
-                            reason: unavailForm.reason || null,
-                          })
-                        }
-                      >
-                        تسجيل إجازة
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          ))
-        )}
-      </div>
+      {/* Delete confirmation */}
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        title="حذف الطبيب"
+        description="هذا الإجراء لا يمكن التراجع عنه"
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>إلغاء</Button>
+            <Button variant="danger" loading={deleteMutation.isPending} onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)} icon={<Trash2 className="h-4 w-4" />}>
+              تأكيد الحذف
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-soft">
+          هل تريد حذف <span className="font-black text-ink">د. {deleteTarget?.fullName}</span> من العيادة؟ سيتم إخفاؤه من قائمة الأطباء المتاحين.
+        </p>
+      </Modal>
     </div>
   )
 }

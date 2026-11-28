@@ -1,19 +1,34 @@
-import { useQuery } from '@tanstack/react-query'
-import { format } from 'date-fns'
-import { CalendarDays, ChevronRight, Clock, Star, Wallet } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  ArrowUpLeft,
+  CalendarDays,
+  CheckCircle2,
+  ChevronRight,
+  Clock3,
+  Info,
+  CalendarCheck2,
+  ShieldCheck,
+  Star,
+  Stethoscope,
+  Wallet,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { getApiError } from '../api/client'
+import { createAppointment } from '../api/appointments'
 import { getAvailableSlots, getDoctorsBySpecialization, getDoctorRatings } from '../api/doctors'
 import { getCurrentPatient } from '../api/patients'
-import { createAppointment } from '../api/appointments'
 import { getSpecializations } from '../api/specializations'
-import { Card, CardContent } from '../components/ui/card'
-import { Spinner } from '../components/ui/spinner'
 import { Avatar } from '../components/ui/avatar'
 import { Button } from '../components/ui/button'
+import { Card, CardContent } from '../components/ui/card'
+import { DateStrip } from '../components/ui/DateStrip'
+import { Modal } from '../components/ui/Modal'
+import { ErrorState } from '../components/ui/States'
+import { Skeleton } from '../components/ui/spinner'
 import { useToast } from '../components/ui/use-toast'
 import { useAuthStore } from '../stores/auth'
+import { formatArabicDate, formatShortDate, formatTime } from '../lib/date'
 
 interface DoctorInfo {
   id: number
@@ -23,25 +38,33 @@ interface DoctorInfo {
 }
 
 const DAYS_AHEAD = 14
-const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
 
 export function DoctorProfilePage() {
   const { doctorId } = useParams()
   const id = Number(doctorId)
   const location = useLocation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const user = useAuthStore((s) => s.user)
   const { toast } = useToast()
 
   const stateDoctor = (location.state as DoctorInfo | undefined) ?? null
+  const [today] = useState(() => new Date())
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const year = today.getFullYear()
+    const month = String(today.getMonth() + 1).padStart(2, '0')
+    const day = String(today.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+  })
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
 
   const fallbackQuery = useQuery({
-    queryKey: ['doctors', 'by-specialization', -1],
+    queryKey: ['doctors', 'lookup', id],
     queryFn: async () => {
       const specs = await getSpecializations(1, 100)
       for (const spec of specs.items) {
         const doctors = await getDoctorsBySpecialization(spec.id)
-        const found = doctors.find((d) => d.id === id)
+        const found = doctors.find((doctor) => doctor.id === id)
         if (found) return found
       }
       return null
@@ -49,19 +72,16 @@ export function DoctorProfilePage() {
     enabled: !stateDoctor && Number.isFinite(id),
   })
 
-  const doctor: DoctorInfo | null =
-    stateDoctor ?? (fallbackQuery.data as DoctorInfo | null) ?? null
+  const doctor: DoctorInfo | null = stateDoctor ?? (fallbackQuery.data as DoctorInfo | null) ?? null
 
-  const today = new Date()
-  const [selectedDate, setSelectedDate] = useState<string>(format(today, 'yyyy-MM-dd'))
-
-  const dates = useMemo(() => {
-    return Array.from({ length: DAYS_AHEAD }, (_, i) => {
-      const d = new Date()
-      d.setDate(today.getDate() + i)
-      return d
-    })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const dates = useMemo(
+    () => Array.from({ length: DAYS_AHEAD }, (_, index) => {
+      const date = new Date(today)
+      date.setDate(today.getDate() + index)
+      return date
+    }),
+    [today],
+  )
 
   const slotsQuery = useQuery({
     queryKey: ['slots', id, selectedDate],
@@ -75,232 +95,332 @@ export function DoctorProfilePage() {
     enabled: Number.isFinite(id),
   })
 
-  const [waiting, setWaiting] = useState(false)
-  const [bookingId, setBookingId] = useState<string | null>(null)
+  const slotGroups = useMemo(() => {
+    const groups = [
+      { label: 'صباحًا', slots: [] as string[] },
+      { label: 'ظهرًا', slots: [] as string[] },
+      { label: 'مساءً', slots: [] as string[] },
+    ]
+    for (const slot of slotsQuery.data ?? []) {
+      const hour = new Date(slot.startTime).getHours()
+      groups[hour < 12 ? 0 : hour < 17 ? 1 : 2].slots.push(slot.startTime)
+    }
+    return groups.filter((group) => group.slots.length > 0)
+  }, [slotsQuery.data])
 
-  async function handleBook(startTime: string) {
+  const ratingCounts = useMemo(() => {
+    const counts = [0, 0, 0, 0, 0]
+    for (const rating of ratingsQuery.data?.ratings ?? []) {
+      const index = Math.round(rating.score) - 1
+      if (index >= 0 && index < 5) counts[index] += 1
+    }
+    return counts
+  }, [ratingsQuery.data])
+
+  const booking = useMutation({
+    mutationFn: async (startTime: string) => {
+      const patient = await getCurrentPatient()
+      return createAppointment({
+        doctorId: id,
+        patientId: patient.id,
+        appointmentDateTime: startTime,
+      })
+    },
+    onSuccess: (appointmentId) => {
+      queryClient.invalidateQueries({ queryKey: ['slots', id] })
+      queryClient.invalidateQueries({ queryKey: ['appointments', 'patient'] })
+      setSelectedSlot(null)
+      toast(`تم حجز موعدك بنجاح برقم ${appointmentId}`)
+    },
+    onError: (error) => toast(getApiError(error, 'فشل الحجز'), 'error'),
+  })
+
+  function handleSlotClick(startTime: string) {
     if (!user) {
-      navigate('/login')
+      navigate('/login', { state: { from: location.pathname } })
       return
     }
     if (user.role !== 'Patient') {
       toast('حساب المريض فقط يمكنه الحجز', 'error')
       return
     }
-    setWaiting(true)
-    setBookingId(startTime)
-    try {
-      const patient = await getCurrentPatient()
-      const appointmentId = await createAppointment({
-        doctorId: id,
-        patientId: patient.id,
-        appointmentDateTime: startTime,
-      })
-      toast(`تم حجز موعدك بنجاح برقم ${appointmentId}`)
-    } catch (err) {
-      toast(getApiError(err, 'فشل الحجز'), 'error')
-    } finally {
-      setWaiting(false)
-      setBookingId(null)
-    }
+    setSelectedSlot(startTime)
   }
 
-  if (fallbackQuery.isFetching && !doctor) return <Spinner />
+  if (fallbackQuery.isFetching && !doctor) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-5 w-64" />
+        <Skeleton className="h-40 rounded-3xl" />
+        <Skeleton className="h-80 rounded-3xl" />
+      </div>
+    )
+  }
+
+  if (!doctor) {
+    return <ErrorState error={fallbackQuery.error} fallback="تعذّر العثور على بيانات هذا الطبيب" />
+  }
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      {/* Breadcrumb */}
-      <nav className="flex items-center gap-1.5 text-sm text-neutral-400">
-        <Link to="/" className="font-medium text-neutral-500 transition-colors hover:text-primary-600">
-          الرئيسية
-        </Link>
-        <ChevronRight className="h-3.5 w-3.5" />
-        {doctor && (
-          <>
-            <span className="text-neutral-400">{doctor.specializationName}</span>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </>
-        )}
-        <span className="font-bold text-neutral-800">{doctor?.fullName ?? 'الطبيب'}</span>
+      <nav className="flex items-center gap-1.5 text-sm" aria-label="مسار التنقل">
+        <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">الرئيسية</Link>
+        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+        <span className="text-ink-muted">{doctor.specializationName}</span>
+        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+        <span className="font-black text-ink">د. {doctor.fullName}</span>
       </nav>
 
       {/* Doctor hero */}
-      {doctor && (
-        <Card className="overflow-hidden">
-          <div className="h-2 bg-gradient-to-l from-primary-500 via-primary-600 to-primary-800" />
-          <CardContent className="flex flex-wrap items-center justify-between gap-5 p-6">
-            <div className="flex items-center gap-4">
-              <Avatar name={doctor.fullName} size="lg" className="h-16 w-16 text-2xl" />
-              <div>
-                <h1 className="text-2xl font-black text-neutral-900">د. {doctor.fullName}</h1>
-                <p className="mt-0.5 text-sm font-medium text-neutral-400">
-                  {doctor.specializationName}
-                </p>
-              </div>
-            </div>
-            <div className="text-end">
-              <p className="flex items-center justify-end gap-1.5 text-2xl font-black text-success-600">
-                <Wallet className="h-5 w-5" />
-                {doctor.consultationFee} ج
-              </p>
-              <p className="text-xs font-medium text-neutral-400">رسوم الكشف</p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Booking card */}
-      <Card>
-        <CardContent className="space-y-5 p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-600">
-              <CalendarDays className="h-5 w-5" />
-            </span>
+      <Card className="relative overflow-hidden">
+        <div className="h-1.5 bg-gradient-to-l from-primary-400 via-primary-600 to-teal-800" />
+        <span className="pointer-events-none absolute -top-20 -end-16 h-56 w-56 rounded-full bg-primary-100/50 blur-3xl dark:bg-primary-500/10" />
+        <CardContent className="relative flex flex-wrap items-center justify-between gap-5 p-6 sm:p-7">
+          <div className="flex items-center gap-4 sm:gap-5">
+            <Avatar name={doctor.fullName} size="lg" className="h-[4.5rem] w-[4.5rem] text-2xl ring-4 ring-surface" />
             <div>
-              <h2 className="font-black text-neutral-900">اختر موعدك</h2>
-              <p className="text-xs text-neutral-400">
-                {user?.role === 'Patient'
-                  ? 'اضغط على الموعد لحجزه مباشرة'
-                  : 'سجل دخولك كي تحجز'}
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-black text-ink sm:text-3xl">د. {doctor.fullName}</h1>
+                <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
+                  <ShieldCheck className="h-3 w-3" /> موثوق
+                </span>
+              </div>
+              <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-ink-muted">
+                <Stethoscope className="h-4 w-4 text-primary-500" />
+                {doctor.specializationName}
               </p>
+              {ratingsQuery.data && ratingsQuery.data.totalRatings > 0 && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-warning-600 dark:text-warning-400">
+                  <Star className="h-4 w-4 fill-warning-500 text-warning-500" />
+                  {ratingsQuery.data.averageScore.toFixed(1)}
+                  <span className="font-medium text-ink-muted">({ratingsQuery.data.totalRatings} تقييم)</span>
+                </p>
+              )}
             </div>
           </div>
-
-          {/* Date strip */}
-          <div className="flex gap-2 overflow-x-auto pb-2">
-            {dates.map((d, i) => {
-              const key = format(d, 'yyyy-MM-dd')
-              const active = key === selectedDate
-              const isToday = i === 0
-              return (
-                <button
-                  key={key}
-                  onClick={() => setSelectedDate(key)}
-                  className={
-                    active
-                      ? 'shrink-0 rounded-2xl bg-gradient-to-l from-primary-500 to-primary-700 px-4 py-2.5 text-sm font-bold text-white shadow-lg shadow-primary-500/30'
-                      : 'shrink-0 rounded-2xl border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-neutral-600 transition-colors hover:border-primary-200 hover:bg-primary-50/50'
-                  }
-                >
-                  <div className={active ? 'text-primary-100' : ''}>
-                    {isToday ? 'اليوم' : AR_DAYS[d.getDay()]}
-                  </div>
-                  <div className={`text-xs ${active ? 'opacity-80 text-white' : 'text-neutral-400'}`}>
-                    {format(d, 'd/M')}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Slots */}
-          {slotsQuery.isLoading ? (
-            <Spinner className="p-4" />
-          ) : slotsQuery.error ? (
-            <p className="rounded-xl bg-danger-50 p-3 text-sm font-medium text-danger-600">
-              {getApiError(slotsQuery.error)}
+          <div className="rounded-2xl bg-success-50 px-5 py-3 text-center ring-1 ring-success-100 dark:bg-success-500/10 dark:ring-success-500/20">
+            <p className="flex items-center justify-center gap-1.5 text-2xl font-black text-success-700 dark:text-success-300">
+              <Wallet className="h-5 w-5" />
+              {doctor.consultationFee} ج
             </p>
-          ) : (slotsQuery.data?.length ?? 0) === 0 ? (
-            <div className="rounded-2xl border border-dashed border-neutral-200 p-8 text-center">
-              <p className="text-sm font-medium text-neutral-400">لا توجد مواعيد متاحة في هذا اليوم.</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
-              {slotsQuery.data?.map((slot) => {
-                const isBooking = bookingId === slot.startTime && waiting
-                return (
-                  <button
-                    key={slot.startTime}
-                    onClick={() => handleBook(slot.startTime)}
-                    disabled={waiting}
-                    className="group flex items-center justify-center gap-2 rounded-xl border border-primary-200 bg-primary-50/60 px-3 py-2.5 text-sm font-bold text-primary-700 transition-all hover:-translate-y-0.5 hover:bg-primary-600 hover:text-white hover:shadow-lg hover:shadow-primary-500/30 disabled:opacity-60"
-                  >
-                    {isBooking ? (
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-600 border-t-transparent group-hover:border-white" />
-                    ) : (
-                      <Clock className="h-4 w-4" />
-                    )}
-                    {format(new Date(slot.startTime), 'HH:mm')}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-
-          {!user && (
-            <Button variant="soft" className="w-full" onClick={() => navigate('/login')}>
-              سجل دخولك لتفعيل الحجز
-            </Button>
-          )}
+            <p className="mt-0.5 text-[11px] font-bold text-success-700/70 dark:text-success-300/70">رسوم الكشف</p>
+          </div>
         </CardContent>
       </Card>
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        {/* Booking */}
+        <Card>
+          <CardContent className="space-y-6 p-6 sm:p-7">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300">
+                <CalendarDays className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="text-lg font-black text-ink">اختر موعدك</h2>
+                <p className="mt-0.5 text-sm text-ink-muted">
+                  {user?.role === 'Patient'
+                    ? 'اضغط على الوقت المناسب لحجزه فورًا.'
+                    : 'سجّل دخولك كي تتمكن من الحجز.'}
+                </p>
+              </div>
+            </div>
+
+            <DateStrip days={dates} selected={selectedDate} onChange={(value) => { setSelectedDate(value); setSelectedSlot(null) }} />
+
+            {slotsQuery.isPending ? (
+              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-11 rounded-xl" />)}
+              </div>
+            ) : slotsQuery.error ? (
+              <ErrorState error={slotsQuery.error} onRetry={() => void slotsQuery.refetch()} compact />
+            ) : slotGroups.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-line bg-surface-2/50 px-5 py-10 text-center">
+                <CalendarCheck2 className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
+                <p className="font-black text-ink">لا توجد مواعيد متاحة في هذا اليوم</p>
+                <p className="mt-1 text-sm text-ink-muted">جرّب يومًا آخر من الشريط أعلاه.</p>
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {slotGroups.map((group) => (
+                  <div key={group.label}>
+                    <p className="mb-2 flex items-center gap-1.5 text-xs font-black text-ink-muted">
+                      <Clock3 className="h-3.5 w-3.5 text-primary-500" />
+                      {group.label}
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {group.slots.map((slot) => (
+                        <button
+                          key={slot}
+                          type="button"
+                          onClick={() => handleSlotClick(slot)}
+                          className="group relative flex items-center justify-center gap-1.5 rounded-xl border border-primary-200 bg-primary-50/60 px-2 py-2.5 text-sm font-black text-primary-700 transition-all duration-200 hover:-translate-y-0.5 hover:bg-primary-600 hover:text-white hover:shadow-lg hover:shadow-primary-500/25 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300"
+                        >
+                          <Clock3 className="h-3.5 w-3.5 opacity-70" />
+                          {formatTime(slot)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {!user && (
+              <Button variant="soft" className="w-full" onClick={() => navigate('/login')}>
+                سجّل دخولك لتفعيل الحجز
+                <ArrowUpLeft className="h-4 w-4" />
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Side info */}
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="space-y-4 p-5">
+              <h3 className="text-sm font-black text-ink">معلومات سريعة</h3>
+              {[
+                { icon: Stethoscope, label: 'التخصص', value: doctor.specializationName },
+                { icon: Wallet, label: 'رسوم الكشف', value: `${doctor.consultationFee} جنيه` },
+                { icon: CalendarCheck2, label: 'مدة الحجز', value: 'حسب إعدادات الطبيب' },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
+                  <row.icon className="h-4 w-4 shrink-0 text-primary-500" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold text-ink-muted">{row.label}</p>
+                    <p className="truncate text-xs font-black text-ink">{row.value}</p>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
+          <div className="rounded-3xl border border-primary-100 bg-gradient-to-bl from-primary-50 to-surface p-5 dark:border-primary-500/20 dark:from-primary-500/10">
+            <Info className="h-5 w-5 text-primary-600 dark:text-primary-300" />
+            <p className="mt-3 text-sm font-black text-ink">قبل الحجز</p>
+            <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
+              تأكد من اختيار الوقت المناسب لك. يمكنك تأجيل الموعد لاحقًا من صفحة حجوزاتك، وسيتم تأكيده من الطبيب.
+            </p>
+          </div>
+        </div>
+      </div>
+
       {/* Ratings */}
       <Card>
-        <CardContent className="space-y-5 p-6">
+        <CardContent className="space-y-6 p-6 sm:p-7">
           <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-warning-50 text-warning-600">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-warning-50 text-warning-600 dark:bg-warning-500/10 dark:text-warning-400">
               <Star className="h-5 w-5" />
             </span>
-            <h2 className="font-black text-neutral-900">تقييمات المرضى</h2>
+            <div>
+              <h2 className="text-lg font-black text-ink">تقييمات المرضى</h2>
+              <p className="text-xs text-ink-muted">آراء حقيقية بعد إتمام الكشف</p>
+            </div>
           </div>
 
-          {ratingsQuery.isLoading ? (
-            <Spinner className="p-4" />
+          {ratingsQuery.isPending ? (
+            <Skeleton className="h-32 rounded-2xl" />
           ) : ratingsQuery.data && ratingsQuery.data.totalRatings > 0 ? (
             <>
-              <div className="flex items-center gap-4 rounded-2xl bg-gradient-to-l from-warning-50 to-white p-5 ring-1 ring-warning-100">
-                <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white text-2xl font-black text-warning-600 shadow-sm ring-1 ring-warning-100">
-                  {ratingsQuery.data.averageScore.toFixed(1)}
-                </div>
-                <div>
-                  <div className="flex items-center gap-0.5">
-                    {[1, 2, 3, 4, 5].map((n) => (
-                      <Star
-                        key={n}
-                        className={
-                          n <= Math.round(ratingsQuery.data.averageScore)
-                            ? 'h-5 w-5 fill-warning-500 text-warning-500'
-                            : 'h-5 w-5 text-neutral-300'
-                        }
-                      />
-                    ))}
+              <div className="grid gap-5 rounded-3xl bg-gradient-to-l from-warning-50 to-surface p-5 ring-1 ring-warning-100 dark:from-warning-500/10 dark:ring-warning-500/20 sm:grid-cols-[auto_1fr] sm:items-center">
+                <div className="flex items-center gap-4">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-surface text-2xl font-black text-warning-600 shadow-sm dark:text-warning-400">
+                    {ratingsQuery.data.averageScore.toFixed(1)}
                   </div>
-                  <p className="mt-1 text-xs font-medium text-neutral-400">
-                    بناءً على {ratingsQuery.data.totalRatings} تقييم
-                  </p>
+                  <div>
+                    <div className="flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <Star key={star} className={star <= Math.round(ratingsQuery.data.averageScore) ? 'h-4 w-4 fill-warning-500 text-warning-500' : 'h-4 w-4 text-ink-muted'} />
+                      ))}
+                    </div>
+                    <p className="mt-1 text-xs font-bold text-ink-muted">بناءً على {ratingsQuery.data.totalRatings} تقييم</p>
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  {[5, 4, 3, 2, 1].map((score) => {
+                    const count = ratingCounts[score - 1]
+                    const percent = ratingsQuery.data!.ratings.length ? (count / ratingsQuery.data!.ratings.length) * 100 : 0
+                    return (
+                      <div key={score} className="flex items-center gap-2 text-[11px] font-bold text-ink-muted">
+                        <span className="w-3">{score}</span>
+                        <Star className="h-3 w-3 fill-warning-400 text-warning-400" />
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                          <div className="h-full rounded-full bg-warning-400 transition-all duration-500" style={{ width: `${percent}%` }} />
+                        </div>
+                        <span className="w-5 text-end">{count}</span>
+                      </div>
+                    )
+                  })}
                 </div>
               </div>
 
-              <div className="space-y-3">
-                {ratingsQuery.data.ratings.map((r, i) => (
-                  <div
-                    key={i}
-                    className="rounded-2xl border border-neutral-100 bg-neutral-50/60 p-4 transition-colors hover:bg-neutral-100/60"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-neutral-800">{r.patientName}</span>
-                      <span className="flex items-center gap-1 text-sm font-black text-warning-600">
-                        {r.score}
-                        <Star className="h-4 w-4 fill-warning-500 text-warning-500" />
+              <div className="grid gap-3 md:grid-cols-2">
+                {ratingsQuery.data.ratings.map((rating, index) => (
+                  <div key={`${rating.patientName}-${index}`} className="rounded-2xl border border-line-soft bg-surface-2/60 p-4 transition-colors hover:bg-surface-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-black text-ink">{rating.patientName}</span>
+                      <span className="flex items-center gap-1 text-sm font-black text-warning-600 dark:text-warning-400">
+                        {rating.score}
+                        <Star className="h-3.5 w-3.5 fill-warning-500 text-warning-500" />
                       </span>
                     </div>
-                    {r.comment && <p className="mt-1.5 text-sm leading-relaxed text-neutral-600">{r.comment}</p>}
-                    <p className="mt-2 text-[11px] font-medium text-neutral-400">
-                      {format(new Date(r.createdAt), 'd/M/yyyy')}
-                    </p>
+                    {rating.comment && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{rating.comment}</p>}
+                    <p className="mt-2 text-[11px] font-bold text-ink-muted">{formatShortDate(rating.createdAt)}</p>
                   </div>
                 ))}
               </div>
             </>
           ) : (
-            <div className="rounded-2xl border border-dashed border-neutral-200 p-8 text-center">
-              <Star className="mx-auto mb-2 h-6 w-6 text-neutral-300" />
-              <p className="text-sm font-medium text-neutral-400">لا توجد تقييمات بعد لهذا الطبيب.</p>
+            <div className="rounded-2xl border border-dashed border-line bg-surface-2/50 px-5 py-10 text-center">
+              <Star className="mx-auto mb-2 h-7 w-7 text-ink-muted" />
+              <p className="font-black text-ink">لا توجد تقييمات بعد لهذا الطبيب</p>
+              <p className="mt-1 text-sm text-ink-muted">ستظهر التقييمات بعد إتمام أول كشف.</p>
             </div>
           )}
         </CardContent>
       </Card>
+
+      <Modal
+        open={!!selectedSlot}
+        onClose={() => setSelectedSlot(null)}
+        title="تأكيد الحجز"
+        description="راجع تفاصيل موعدك قبل التأكيد"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setSelectedSlot(null)}>رجوع</Button>
+            <Button loading={booking.isPending} onClick={() => selectedSlot && booking.mutate(selectedSlot)} icon={<CheckCircle2 className="h-4 w-4" />}>
+              تأكيد الحجز
+            </Button>
+          </>
+        }
+      >
+        {selectedSlot && (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4">
+              <Avatar name={doctor.fullName} size="md" />
+              <div>
+                <p className="font-black text-ink">د. {doctor.fullName}</p>
+                <p className="text-xs font-bold text-ink-muted">{doctor.specializationName}</p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl border border-line-soft p-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><CalendarDays className="h-3.5 w-3.5" /> التاريخ</p>
+                <p className="mt-1 text-sm font-black text-ink">{formatArabicDate(`${selectedDate}T00:00:00`)}</p>
+              </div>
+              <div className="rounded-2xl border border-line-soft p-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><Clock3 className="h-3.5 w-3.5" /> الوقت</p>
+                <p className="mt-1 text-sm font-black text-ink">{formatTime(selectedSlot)}</p>
+              </div>
+            </div>
+            <div className="flex items-center justify-between rounded-2xl bg-primary-50 px-4 py-3 dark:bg-primary-500/10">
+              <span className="text-xs font-bold text-primary-700 dark:text-primary-300">رسوم الكشف</span>
+              <span className="text-sm font-black text-primary-800 dark:text-primary-200">{doctor.consultationFee} جنيه</span>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   )
 }
