@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react'
 import {
   completeAppointment,
   confirmAppointment,
-  getDoctorAppointments,
+  getDoctorAppointmentsPage,
   markAppointmentNoShow,
 } from '../../api/appointments'
 import { getApiError } from '../../api/client'
@@ -25,12 +25,14 @@ import { Card, CardContent } from '../../components/ui/card'
 import { DateStrip } from '../../components/ui/DateStrip'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Pagination } from '../../components/ui/Pagination'
 import { EmptyState, ErrorState } from '../../components/ui/States'
 import { StatCard } from '../../components/ui/StatCard'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
-import { AppointmentStatus, type AppointmentDto } from '../../types'
+import { AppointmentStatus, type AppointmentDto, type PagedResult } from '../../types'
 import { useCurrentDoctor } from '../../hooks/useCurrentDoctor'
+import { useToday } from '../../hooks/useToday'
 import { cn } from '../../lib/utils'
 import { formatDateWithTime, formatTime } from '../../lib/date'
 
@@ -44,15 +46,23 @@ const FILTERS: { value: Filter; label: string }[] = [
 ]
 
 export function DoctorSchedulePage() {
-  const { data: doctor, isPending: loadingDoctor, isError } = useCurrentDoctor()
+  const {
+    data: doctor,
+    isPending: loadingDoctor,
+    isError: isDoctorError,
+    error: doctorError,
+    refetch: refetchDoctor,
+  } = useCurrentDoctor()
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
-  const [today] = useState(() => new Date())
-  const [selectedDate, setSelectedDate] = useState(() => format(today, 'yyyy-MM-dd'))
+  const today = useToday()
+  const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [pageNumber, setPageNumber] = useState(1)
   const [filter, setFilter] = useState<Filter>('all')
   const [notesTarget, setNotesTarget] = useState<AppointmentDto | null>(null)
   const [notes, setNotes] = useState('')
+  const [noShowTarget, setNoShowTarget] = useState<AppointmentDto | null>(null)
 
   const dates = useMemo(
     () => Array.from({ length: 7 }, (_, index) => {
@@ -64,13 +74,14 @@ export function DoctorSchedulePage() {
   )
 
   const appointmentsQuery = useQuery({
-    queryKey: ['appointments', 'doctor', doctor?.id, selectedDate],
-    queryFn: () => getDoctorAppointments(doctor!.id, selectedDate, 1, 100),
+    queryKey: ['appointments', 'doctor', doctor?.id, selectedDate, pageNumber],
+    queryFn: () => getDoctorAppointmentsPage(doctor!.id, selectedDate, pageNumber, 50),
     enabled: doctor !== undefined,
   })
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['appointments', 'doctor', doctor?.id, selectedDate] })
+    void queryClient.invalidateQueries({ queryKey: ['appointments', 'doctor'] })
+    void queryClient.invalidateQueries({ queryKey: ['appointments', 'patient'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
     void queryClient.invalidateQueries({ queryKey: ['notifications'] })
   }
@@ -83,17 +94,37 @@ export function DoctorSchedulePage() {
 
   const confirm = useMutation({
     mutationFn: confirmAppointment,
-    onSuccess: () => { invalidate(); toast('تم تأكيد الموعد وإشعار المريض') },
-    onError: (error) => toast(getApiError(error, 'فشل تأكيد الموعد'), 'error'),
+    onMutate: async (appointmentId) => {
+      const key = ['appointments', 'doctor', doctor?.id, selectedDate, pageNumber]
+      await queryClient.cancelQueries({ queryKey: key })
+      const previous = queryClient.getQueryData<PagedResult<AppointmentDto>>(key)
+      if (previous) {
+        queryClient.setQueryData<PagedResult<AppointmentDto>>(key, {
+          ...previous,
+          items: previous.items.map((item) =>
+            item.id === appointmentId ? { ...item, status: AppointmentStatus.Confirmed } : item,
+          ),
+        })
+      }
+      return { key, previous }
+    },
+    onSuccess: () => { toast('تم تأكيد الموعد وإشعار المريض') },
+    onError: (error, _id, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(context.key, context.previous)
+      }
+      toast(getApiError(error, 'فشل تأكيد الموعد'), 'error')
+    },
+    onSettled: () => { invalidate() },
   })
 
   const noShow = useMutation({
     mutationFn: markAppointmentNoShow,
-    onSuccess: () => { invalidate(); toast('تم تسجيل عدم حضور المريض') },
+    onSuccess: () => { invalidate(); setNoShowTarget(null); toast('تم تسجيل عدم حضور المريض') },
     onError: (error) => toast(getApiError(error, 'فشل تسجيل الغياب'), 'error'),
   })
 
-  const items = appointmentsQuery.data ?? []
+  const items = appointmentsQuery.data?.items ?? []
   const activeCount = items.filter((a) => a.status === AppointmentStatus.Pending || a.status === AppointmentStatus.Confirmed).length
   const completedCount = items.filter((a) => a.status === AppointmentStatus.Completed).length
 
@@ -106,7 +137,7 @@ export function DoctorSchedulePage() {
 
   const busy = complete.isPending || confirm.isPending || noShow.isPending
 
-  if (loadingDoctor || appointmentsQuery.isPending) {
+  if (loadingDoctor) {
     return (
       <div className="space-y-5">
         <Skeleton className="h-16 w-72 rounded-2xl" />
@@ -117,13 +148,34 @@ export function DoctorSchedulePage() {
     )
   }
 
-  if (isError || !doctor) {
+  if (isDoctorError) {
+    return (
+      <ErrorState
+        error={doctorError}
+        onRetry={() => void refetchDoctor()}
+        fallback="تعذّر تحميل بيانات الطبيب"
+      />
+    )
+  }
+
+  if (!doctor) {
     return (
       <EmptyState
         icon={Stethoscope}
         title="لا يوجد بروفايل طبيب مرتبط بهذا الحساب"
         description="تواصل مع مدير النظام لربط حسابك ببيانات الطبيب."
       />
+    )
+  }
+
+  if (appointmentsQuery.isLoading) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-16 w-72 rounded-2xl" />
+        <div className="flex gap-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-28 rounded-2xl" />)}</div>
+        <Skeleton className="h-32 rounded-3xl" />
+        <Skeleton className="h-64 rounded-3xl" />
+      </div>
     )
   }
 
@@ -142,7 +194,7 @@ export function DoctorSchedulePage() {
         }
       />
 
-      <DateStrip days={dates} selected={selectedDate} onChange={setSelectedDate} />
+      <DateStrip days={dates} selected={selectedDate} onChange={(date) => { setSelectedDate(date); setPageNumber(1) }} />
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="حجوزات اليوم" value={items.length} hint={format(new Date(selectedDate + 'T00:00:00'), 'EEEE d/M')} icon={CalendarClock} tone="primary" />
@@ -204,7 +256,14 @@ export function DoctorSchedulePage() {
                     {canAct && (
                       <>
                         {isPending && (
-                          <Button size="sm" variant="soft" disabled={busy} loading={confirm.isPending} onClick={() => confirm.mutate(appointment.id)} icon={<CheckCircle2 className="h-4 w-4" />}>
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            disabled={busy}
+                            loading={confirm.isPending && confirm.variables === appointment.id}
+                            onClick={() => confirm.mutate(appointment.id)}
+                            icon={<CheckCircle2 className="h-4 w-4" />}
+                          >
                             تأكيد
                           </Button>
                         )}
@@ -216,7 +275,14 @@ export function DoctorSchedulePage() {
                         >
                           تم الكشف
                         </Button>
-                        <Button size="sm" variant="ghost" disabled={busy} loading={noShow.isPending} onClick={() => noShow.mutate(appointment.id)} icon={<CircleSlash2 className="h-4 w-4" />}>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={busy}
+                          loading={noShow.isPending && noShow.variables === appointment.id}
+                          onClick={() => setNoShowTarget(appointment)}
+                          icon={<CircleSlash2 className="h-4 w-4" />}
+                        >
                           لم يحضر
                         </Button>
                       </>
@@ -228,6 +294,41 @@ export function DoctorSchedulePage() {
           })}
         </div>
       )}
+
+      {appointmentsQuery.data && (
+        <Pagination
+          pageNumber={appointmentsQuery.data.pageNumber}
+          totalPages={appointmentsQuery.data.totalPages}
+          hasPreviousPage={appointmentsQuery.data.hasPreviousPage}
+          hasNextPage={appointmentsQuery.data.hasNextPage}
+          onPageChange={setPageNumber}
+        />
+      )}
+
+      <Modal
+        open={!!noShowTarget}
+        onClose={() => setNoShowTarget(null)}
+        title="تأكيد عدم الحضور"
+        description="هذا الإجراء يُنهي الحجز ولا يمكن التراجع عنه"
+        size="sm"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setNoShowTarget(null)}>إلغاء</Button>
+            <Button
+              variant="danger"
+              loading={noShow.isPending}
+              onClick={() => noShowTarget && noShow.mutate(noShowTarget.id)}
+              icon={<CircleSlash2 className="h-4 w-4" />}
+            >
+              تأكيد عدم الحضور
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm leading-relaxed text-ink-soft">
+          هل تريد تسجيل عدم حضور المريض <span className="font-black text-ink">{noShowTarget?.patientName}</span> لموعده؟
+        </p>
+      </Modal>
 
       <Modal
         open={!!notesTarget}

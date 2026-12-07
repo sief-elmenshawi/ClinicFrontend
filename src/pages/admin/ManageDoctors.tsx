@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { useState, type ReactNode } from 'react'
 import {
   CalendarOff,
@@ -20,7 +21,7 @@ import {
   getAllDoctors,
   type DoctorListItemDto,
 } from '../../api/doctors'
-import { getSpecializations } from '../../api/specializations'
+import { getAllSpecializations } from '../../api/specializations'
 import { getApiError } from '../../api/client'
 import { Avatar } from '../../components/ui/avatar'
 import { Button } from '../../components/ui/button'
@@ -28,6 +29,7 @@ import { Card, CardContent } from '../../components/ui/card'
 import { Input } from '../../components/ui/input'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Pagination } from '../../components/ui/Pagination'
 import { ErrorState, EmptyState } from '../../components/ui/States'
 import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
@@ -68,8 +70,12 @@ export function ManageDoctorsPage() {
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
-  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
-  const doctorsQuery = useQuery({ queryKey: ['doctors', 'all'], queryFn: () => getAllDoctors(1, 100) })
+  const [pageNumber, setPageNumber] = useState(1)
+  const specsQuery = useQuery({ queryKey: ['specializations', 'all'], queryFn: getAllSpecializations })
+  const doctorsQuery = useQuery({
+    queryKey: ['doctors', 'all', pageNumber],
+    queryFn: () => getAllDoctors(pageNumber, 50),
+  })
 
   const [query, setQuery] = useState('')
   const [specFilter, setSpecFilter] = useState('all')
@@ -82,9 +88,22 @@ export function ManageDoctorsPage() {
   const [hourForm, setHourForm] = useState({ dayOfWeek: 0, startTime: '09:00', endTime: '17:00', slotDurationMinutes: 30 })
   const [unavailForm, setUnavailForm] = useState({ date: '', reason: '' })
 
+  const openCreateModal = () => {
+    setDoctorForm(EMPTY_DOCTOR_FORM)
+    setCreateError(null)
+    setCreateOpen(true)
+  }
+
+  const closeCreateModal = () => {
+    setDoctorForm(EMPTY_DOCTOR_FORM)
+    setCreateError(null)
+    setCreateOpen(false)
+  }
+
   const invalidateDoctors = () => {
-    void queryClient.invalidateQueries({ queryKey: ['doctors', 'all'] })
+    void queryClient.invalidateQueries({ queryKey: ['doctors'] })
     void queryClient.invalidateQueries({ queryKey: ['slots'] })
+    void queryClient.invalidateQueries({ queryKey: ['clinics'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
   }
 
@@ -92,9 +111,7 @@ export function ManageDoctorsPage() {
     mutationFn: createDoctor,
     onSuccess: () => {
       invalidateDoctors()
-      setDoctorForm(EMPTY_DOCTOR_FORM)
-      setCreateError(null)
-      setCreateOpen(false)
+      closeCreateModal()
       toast('تمت إضافة الطبيب بنجاح')
     },
     onError: (error) => setCreateError(getApiError(error, 'فشل إضافة الطبيب')),
@@ -129,7 +146,7 @@ export function ManageDoctorsPage() {
     onError: (error) => toast(getApiError(error, 'فشل تسجيل الإجازة'), 'error'),
   })
 
-  const specializations = specsQuery.data?.items ?? []
+  const specializations = specsQuery.data ?? []
   const allDoctors = doctorsQuery.data?.items ?? []
   const term = query.trim()
   const doctors = allDoctors.filter((doctor) => {
@@ -155,7 +172,7 @@ export function ManageDoctorsPage() {
         description="أضف أطباء جدد واضبط ساعات العمل والإجازات لكل طبيب."
         icon={<UserRoundPlus className="h-6 w-6" />}
         actions={
-          <Button onClick={() => { setCreateError(null); setCreateOpen(true) }} icon={<Plus className="h-4 w-4" />}>
+          <Button onClick={openCreateModal} icon={<Plus className="h-4 w-4" />}>
             إضافة طبيب
           </Button>
         }
@@ -188,7 +205,7 @@ export function ManageDoctorsPage() {
 
           {doctors.length === 0 ? (
             allDoctors.length === 0 ? (
-              <EmptyState icon={UserRoundPlus} title="لا يوجد أطباء بعد" description="ابدأ بإضافة أول طبيب إلى العيادة." action={<Button onClick={() => setCreateOpen(true)} icon={<Plus className="h-4 w-4" />}>إضافة طبيب</Button>} />
+              <EmptyState icon={UserRoundPlus} title="لا يوجد أطباء بعد" description="ابدأ بإضافة أول طبيب إلى العيادة." action={<Button onClick={openCreateModal} icon={<Plus className="h-4 w-4" />}>إضافة طبيب</Button>} />
             ) : (
               <div className="rounded-3xl border border-dashed border-line bg-surface/60 py-12 text-center">
                 <SearchX className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
@@ -268,13 +285,27 @@ export function ManageDoctorsPage() {
                           <Button
                             size="sm"
                             loading={workingHourMutation.isPending}
-                            onClick={() => workingHourMutation.mutate({
-                              doctorId: doctor.id,
-                              dayOfWeek: hourForm.dayOfWeek,
-                              startTime: `${hourForm.startTime}:00`,
-                              endTime: `${hourForm.endTime}:00`,
-                              slotDurationMinutes: hourForm.slotDurationMinutes,
-                            })}
+                            onClick={() => {
+                              if (!hourForm.startTime || !hourForm.endTime) {
+                                toast('حدّد وقت البداية والنهاية', 'error')
+                                return
+                              }
+                              if (hourForm.startTime >= hourForm.endTime) {
+                                toast('وقت النهاية يجب أن يكون بعد وقت البداية', 'error')
+                                return
+                              }
+                              if (!Number.isInteger(hourForm.slotDurationMinutes) || hourForm.slotDurationMinutes < 10 || hourForm.slotDurationMinutes > 120) {
+                                toast('مدة الموعد يجب أن تكون بين 10 و 120 دقيقة', 'error')
+                                return
+                              }
+                              workingHourMutation.mutate({
+                                doctorId: doctor.id,
+                                dayOfWeek: hourForm.dayOfWeek,
+                                startTime: `${hourForm.startTime}:00`,
+                                endTime: `${hourForm.endTime}:00`,
+                                slotDurationMinutes: hourForm.slotDurationMinutes,
+                              })
+                            }}
                           >
                             حفظ ساعات العمل
                           </Button>
@@ -289,7 +320,7 @@ export function ManageDoctorsPage() {
                             <Field label="التاريخ">
                               <input
                                 type="date"
-                                min={new Date().toISOString().slice(0, 10)}
+                                min={format(new Date(), 'yyyy-MM-dd')}
                                 className={INPUT_CLASS}
                                 value={unavailForm.date}
                                 onChange={(event) => setUnavailForm((form) => ({ ...form, date: event.target.value }))}
@@ -310,7 +341,7 @@ export function ManageDoctorsPage() {
                             variant="outline"
                             loading={unavailMutation.isPending}
                             disabled={!unavailForm.date}
-                            onClick={() => unavailMutation.mutate({ doctorId: doctor.id, date: unavailForm.date, reason: unavailForm.reason || null })}
+                            onClick={() => unavailMutation.mutate({ doctorId: doctor.id, date: unavailForm.date, reason: unavailForm.reason.trim() || null })}
                           >
                             تسجيل الإجازة
                           </Button>
@@ -322,19 +353,32 @@ export function ManageDoctorsPage() {
               ))}
             </div>
           )}
+
+          {doctorsQuery.data && (
+            <Pagination
+              pageNumber={doctorsQuery.data.pageNumber}
+              totalPages={doctorsQuery.data.totalPages}
+              hasPreviousPage={doctorsQuery.data.hasPreviousPage}
+              hasNextPage={doctorsQuery.data.hasNextPage}
+              onPageChange={(nextPage) => {
+                setActiveDoctor(null)
+                setPageNumber(nextPage)
+              }}
+            />
+          )}
         </>
       )}
 
       {/* Create doctor modal */}
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={closeCreateModal}
         title="إضافة طبيب جديد"
         description="أنشئ حساب الطبيب وحدد تخصصه ورسوم الكشف"
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>إلغاء</Button>
+            <Button variant="outline" onClick={closeCreateModal}>إلغاء</Button>
             <Button form="create-doctor-form" type="submit" loading={createMutation.isPending} icon={<Plus className="h-4 w-4" />}>إضافة الطبيب</Button>
           </>
         }
@@ -343,13 +387,31 @@ export function ManageDoctorsPage() {
           id="create-doctor-form"
           onSubmit={(event) => {
             event.preventDefault()
+            const fullName = doctorForm.fullName.trim()
+            const email = doctorForm.email.trim()
+            const specializationId = Number(doctorForm.specializationId)
+            const consultationFee = Number(doctorForm.consultationFee)
+
+            if (fullName.length < 3) {
+              setCreateError('اسم الطبيب يجب أن يكون 3 أحرف على الأقل')
+              return
+            }
+            if (!Number.isInteger(specializationId) || specializationId <= 0) {
+              setCreateError('اختر تخصصًا صالحًا')
+              return
+            }
+            if (!Number.isFinite(consultationFee) || consultationFee < 0) {
+              setCreateError('أدخل رسوم كشف صالحة')
+              return
+            }
+
             setCreateError(null)
             createMutation.mutate({
-              fullName: doctorForm.fullName,
-              email: doctorForm.email,
+              fullName,
+              email,
               password: doctorForm.password,
-              specializationId: Number(doctorForm.specializationId),
-              consultationFee: Number(doctorForm.consultationFee),
+              specializationId,
+              consultationFee,
             })
           }}
           className="space-y-4"

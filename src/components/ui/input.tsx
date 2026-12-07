@@ -1,4 +1,4 @@
-import { forwardRef, type InputHTMLAttributes, type ReactNode } from 'react'
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { AlertCircle } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
@@ -11,7 +11,8 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, hint, icon, id, ...props }, ref) => {
-    const inputId = id ?? props.name
+    const generatedId = useId()
+    const inputId = id ?? props.name ?? generatedId
     const describedBy = error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined
     return (
       <div className="space-y-1.5">

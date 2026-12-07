@@ -16,8 +16,11 @@ const GRADIENTS = [
 ]
 
 function getInitials(name: string) {
-  const parts = name.trim().split(/\s+/)
-  return (parts[0]?.[0] ?? '') + (parts[parts.length - 1]?.[0] ?? '')
+  const cleaned = name.includes('@') ? name.split('@')[0] : name
+  const parts = cleaned.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return '؟'
+  if (parts.length === 1) return parts[0][0] ?? '؟'
+  return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`
 }
 
 function hashName(name: string) {

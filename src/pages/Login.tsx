@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { login } from '../api/auth'
 import { getApiError } from '../api/client'
 import { AuthShell } from '../components/layout/AuthShell'
@@ -12,24 +12,36 @@ import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useAuthStore } from '../stores/auth'
 
+import type { Role } from '../types'
+
 const schema = z.object({
-  email: z.string().email('بريد إلكتروني غير صالح'),
+  email: z.string().trim().email('بريد إلكتروني غير صالح'),
   password: z.string().min(6, 'كلمة المرور 6 أحرف على الأقل'),
 })
 
 type FormValues = z.infer<typeof schema>
 
-const HOME_BY_ROLE = {
+const HOME_BY_ROLE: Record<Role, string> = {
   Admin: '/admin',
   Doctor: '/doctor',
   Patient: '/patient',
-} as const
+}
+
+function resolveDestination(role: Role, from?: string): string {
+  if (from && from.startsWith('/') && !from.startsWith('//') && from !== '/login' && from !== '/register') {
+    if (from.startsWith(`/${role.toLowerCase()}`)) return from
+    if (role === 'Patient' && !from.startsWith('/admin') && !from.startsWith('/doctor')) return from
+  }
+  return HOME_BY_ROLE[role]
+}
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const setTokens = useAuthStore((s) => s.setTokens)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const from = (location.state as { from?: string } | null)?.from
 
   const {
     register,
@@ -42,7 +54,7 @@ export function LoginPage() {
     onSuccess: (tokens) => {
       setTokens(tokens)
       const role = useAuthStore.getState().user?.role ?? 'Patient'
-      navigate(HOME_BY_ROLE[role])
+      navigate(resolveDestination(role, from), { replace: true })
     },
     onError: (err) => setError(getApiError(err, 'فشل تسجيل الدخول')),
   })

@@ -1,15 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Bell, BellRing, CheckCheck, Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { getApiError } from '../../api/client'
 import { getNotifications, markNotificationsRead } from '../../api/notifications'
 import { formatDateWithTime } from '../../lib/date'
+import type { NotificationsResultDto } from '../../types'
 import { Button } from './button'
 import { Modal } from './Modal'
+import { useToast } from './use-toast'
 
 export function NotificationBell() {
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
+  const { toast } = useToast()
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications'],
@@ -19,8 +23,26 @@ export function NotificationBell() {
 
   const markAll = useMutation({
     mutationFn: markNotificationsRead,
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['notifications'] }) },
-    onError: (error) => console.error(getApiError(error)),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] })
+      const previous = queryClient.getQueryData<NotificationsResultDto>(['notifications'])
+      if (previous) {
+        queryClient.setQueryData<NotificationsResultDto>(['notifications'], {
+          unreadCount: 0,
+          items: previous.items.map((item) => ({ ...item, isRead: true })),
+        })
+      }
+      return { previous }
+    },
+    onError: (error, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(['notifications'], context.previous)
+      }
+      toast(getApiError(error, 'فشل تعليم الإشعارات كمقروءة'), 'error')
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
   })
 
   const unread = notificationsQuery.data?.unreadCount ?? 0

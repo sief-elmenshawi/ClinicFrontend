@@ -55,12 +55,12 @@ export function PublicLayout() {
 
           <nav className="hidden items-center gap-1.5 md:flex">
             <NavLink to="/" className={navClass} end>الرئيسية</NavLink>
-            <a href="/#specializations" className="rounded-full px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink">
+            <Link to="/#specializations" className="rounded-full px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink">
               التخصصات
-            </a>
-            <a href="/#how-it-works" className="rounded-full px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink">
+            </Link>
+            <Link to="/#how-it-works" className="rounded-full px-4 py-2 text-sm font-bold text-ink-soft transition-colors hover:bg-surface-2 hover:text-ink">
               كيف تعمل؟
-            </a>
+            </Link>
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
@@ -113,8 +113,8 @@ export function PublicLayout() {
           <div className="animate-fade-in-up border-t border-line bg-surface px-4 pb-5 pt-3 shadow-xl md:hidden">
             <nav className="space-y-1">
               <NavLink to="/" onClick={closeMenu} className={navClass} end>الرئيسية</NavLink>
-              <a href="/#specializations" onClick={closeMenu} className="block rounded-full px-4 py-2 text-sm font-bold text-ink-soft">التخصصات</a>
-              <a href="/#how-it-works" onClick={closeMenu} className="block rounded-full px-4 py-2 text-sm font-bold text-ink-soft">كيف تعمل؟</a>
+              <Link to="/#specializations" onClick={closeMenu} className="block rounded-full px-4 py-2 text-sm font-bold text-ink-soft">التخصصات</Link>
+              <Link to="/#how-it-works" onClick={closeMenu} className="block rounded-full px-4 py-2 text-sm font-bold text-ink-soft">كيف تعمل؟</Link>
             </nav>
             <div className="mt-4 grid gap-2">
               {!user ? (
@@ -162,8 +162,8 @@ export function PublicLayout() {
             <p className="mb-3 text-sm font-black text-ink">روابط سريعة</p>
             <div className="flex flex-col gap-2 text-sm font-medium text-ink-muted">
               <Link to="/" className="transition-colors hover:text-primary-600">الرئيسية</Link>
-              <a href="/#specializations" className="transition-colors hover:text-primary-600">التخصصات الطبية</a>
-              <a href="/#how-it-works" className="transition-colors hover:text-primary-600">كيف تعمل المنصة؟</a>
+              <Link to="/#specializations" className="transition-colors hover:text-primary-600">التخصصات الطبية</Link>
+              <Link to="/#how-it-works" className="transition-colors hover:text-primary-600">كيف تعمل المنصة؟</Link>
             </div>
           </div>
           <div>

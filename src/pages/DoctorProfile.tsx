@@ -18,7 +18,7 @@ import { getApiError } from '../api/client'
 import { createAppointment } from '../api/appointments'
 import { getAvailableSlots, getDoctorsBySpecialization, getDoctorRatings } from '../api/doctors'
 import { getCurrentPatient } from '../api/patients'
-import { getSpecializations } from '../api/specializations'
+import { getAllSpecializations } from '../api/specializations'
 import { Avatar } from '../components/ui/avatar'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
@@ -27,13 +27,15 @@ import { Modal } from '../components/ui/Modal'
 import { ErrorState } from '../components/ui/States'
 import { Skeleton } from '../components/ui/spinner'
 import { useToast } from '../components/ui/use-toast'
+import { useToday } from '../hooks/useToday'
 import { useAuthStore } from '../stores/auth'
-import { formatArabicDate, formatShortDate, formatTime } from '../lib/date'
+import { formatArabicDate, formatShortDate, formatTime, parseDateInput } from '../lib/date'
 
 interface DoctorInfo {
   id: number
   fullName: string
   specializationName: string
+  specializationId?: number
   consultationFee: number
 }
 
@@ -42,6 +44,7 @@ const DAYS_AHEAD = 14
 export function DoctorProfilePage() {
   const { doctorId } = useParams()
   const id = Number(doctorId)
+  const validId = Number.isInteger(id) && id > 0
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -49,30 +52,43 @@ export function DoctorProfilePage() {
   const { toast } = useToast()
 
   const stateDoctor = (location.state as DoctorInfo | undefined) ?? null
-  const [today] = useState(() => new Date())
+  const today = useToday()
   const [selectedDate, setSelectedDate] = useState(() => {
-    const year = today.getFullYear()
-    const month = String(today.getMonth() + 1).padStart(2, '0')
-    const day = String(today.getDate()).padStart(2, '0')
+    const now = new Date()
+    const year = now.getFullYear()
+    const month = String(now.getMonth() + 1).padStart(2, '0')
+    const day = String(now.getDate()).padStart(2, '0')
     return `${year}-${month}-${day}`
   })
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
 
+  const specsQuery = useQuery({
+    queryKey: ['specializations', 'all'],
+    queryFn: getAllSpecializations,
+    enabled: validId && !stateDoctor?.specializationId,
+  })
+
   const fallbackQuery = useQuery({
     queryKey: ['doctors', 'lookup', id],
     queryFn: async () => {
-      const specs = await getSpecializations(1, 100)
-      for (const spec of specs.items) {
-        const doctors = await getDoctorsBySpecialization(spec.id)
-        const found = doctors.find((doctor) => doctor.id === id)
-        if (found) return found
+      const specs = await getAllSpecializations()
+      const doctorLists = await Promise.all(
+        specs.map((spec) => getDoctorsBySpecialization(spec.id).then((list) => ({ specId: spec.id, list }))),
+      )
+      for (const entry of doctorLists) {
+        const found = entry.list.find((doctor) => doctor.id === id)
+        if (found) return { ...found, specializationId: entry.specId }
       }
       return null
     },
-    enabled: !stateDoctor && Number.isFinite(id),
+    enabled: !stateDoctor && validId,
   })
 
-  const doctor: DoctorInfo | null = stateDoctor ?? (fallbackQuery.data as DoctorInfo | null) ?? null
+  const doctor: DoctorInfo | null = stateDoctor ?? fallbackQuery.data ?? null
+  const specializationId =
+    doctor?.specializationId ??
+    specsQuery.data?.find((spec) => spec.name === doctor?.specializationName)?.id
+  const doctorExists = validId && !!doctor
 
   const dates = useMemo(
     () => Array.from({ length: DAYS_AHEAD }, (_, index) => {
@@ -86,13 +102,13 @@ export function DoctorProfilePage() {
   const slotsQuery = useQuery({
     queryKey: ['slots', id, selectedDate],
     queryFn: () => getAvailableSlots(id, selectedDate),
-    enabled: Number.isFinite(id) && !!selectedDate,
+    enabled: doctorExists && !!selectedDate,
   })
 
   const ratingsQuery = useQuery({
     queryKey: ['ratings', id],
     queryFn: () => getDoctorRatings(id),
-    enabled: Number.isFinite(id),
+    enabled: doctorExists,
   })
 
   const slotGroups = useMemo(() => {
@@ -102,7 +118,9 @@ export function DoctorProfilePage() {
       { label: 'مساءً', slots: [] as string[] },
     ]
     for (const slot of slotsQuery.data ?? []) {
-      const hour = new Date(slot.startTime).getHours()
+      const parsed = parseDateInput(slot.startTime)
+      if (!parsed) continue
+      const hour = parsed.getHours()
       groups[hour < 12 ? 0 : hour < 17 ? 1 : 2].slots.push(slot.startTime)
     }
     return groups.filter((group) => group.slots.length > 0)
@@ -129,6 +147,7 @@ export function DoctorProfilePage() {
     onSuccess: (appointmentId) => {
       queryClient.invalidateQueries({ queryKey: ['slots', id] })
       queryClient.invalidateQueries({ queryKey: ['appointments', 'patient'] })
+      queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
       setSelectedSlot(null)
       toast(`تم حجز موعدك بنجاح برقم ${appointmentId}`)
     },
@@ -166,7 +185,13 @@ export function DoctorProfilePage() {
       <nav className="flex items-center gap-1.5 text-sm" aria-label="مسار التنقل">
         <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">الرئيسية</Link>
         <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-        <span className="text-ink-muted">{doctor.specializationName}</span>
+        {specializationId ? (
+          <Link to={`/specializations/${specializationId}`} className="font-bold text-ink-muted transition-colors hover:text-primary-600">
+            {doctor.specializationName}
+          </Link>
+        ) : (
+          <span className="text-ink-muted">{doctor.specializationName}</span>
+        )}
         <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
         <span className="font-black text-ink">د. {doctor.fullName}</span>
       </nav>

@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { queryClient } from './lib/queryClient'
 import { ProtectedLayout } from './components/layout/ProtectedLayout'
 import { PublicLayout } from './components/layout/PublicLayout'
 import { ScrollToTop } from './components/layout/ScrollToTop'
@@ -37,16 +38,7 @@ const ManageSpecializationsPage = lazy(() =>
     default: m.ManageSpecializationsPage,
   })),
 )
-
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 1,
-      refetchOnWindowFocus: false,
-      staleTime: 30_000,
-    },
-  },
-})
+const NotFoundPage = lazy(() => import('./pages/NotFound').then((m) => ({ default: m.NotFoundPage })))
 
 export default function App() {
   return (
@@ -61,6 +53,7 @@ export default function App() {
                   <Route index element={<HomePage />} />
                   <Route path="specializations/:specializationId" element={<SpecializationDoctorsPage />} />
                   <Route path="doctors/:doctorId" element={<DoctorProfilePage />} />
+                  <Route path="*" element={<NotFoundPage />} />
                 </Route>
 
                 <Route element={<RedirectIfAuthed />}>
@@ -88,7 +81,6 @@ export default function App() {
                   </Route>
                 </Route>
 
-                <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </Suspense>
           </ToastProvider>

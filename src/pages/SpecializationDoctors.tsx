@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowUpLeft, ChevronLeft, ChevronRight, SlidersHorizontal, Stethoscope, Users } from 'lucide-react'
 import { getDoctorsBySpecialization } from '../api/doctors'
-import { getSpecializations } from '../api/specializations'
+import { getAllSpecializations } from '../api/specializations'
 import { Avatar } from '../components/ui/avatar'
 import { ErrorState } from '../components/ui/States'
 import { SearchField } from '../components/ui/SearchField'
@@ -14,19 +14,21 @@ type Sort = 'default' | 'fee-asc' | 'fee-desc' | 'name'
 export function SpecializationDoctorsPage() {
   const { specializationId } = useParams()
   const id = Number(specializationId)
+  const validId = Number.isInteger(id) && id > 0
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<Sort>('default')
 
   const specQuery = useQuery({
-    queryKey: ['specializations'],
-    queryFn: () => getSpecializations(1, 50),
-    select: (data) => data.items.find((s) => s.id === id),
+    queryKey: ['specializations', 'all'],
+    queryFn: getAllSpecializations,
+    select: (items) => items.find((s) => s.id === id),
+    enabled: validId,
   })
 
   const doctorsQuery = useQuery({
     queryKey: ['doctors', 'by-specialization', id],
     queryFn: () => getDoctorsBySpecialization(id),
-    enabled: Number.isFinite(id),
+    enabled: validId,
   })
 
   const doctors = useMemo(() => {
@@ -40,6 +42,10 @@ export function SpecializationDoctorsPage() {
   }, [doctorsQuery.data, query, sort])
 
   const name = specQuery.data?.name ?? 'التخصص'
+
+  if (!validId) {
+    return <ErrorState error={null} fallback="معرّف التخصص غير صالح" />
+  }
 
   return (
     <div className="space-y-7 animate-fade-in-up">
@@ -110,7 +116,7 @@ export function SpecializationDoctorsPage() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {doctors.map((doctor) => (
-            <Link key={doctor.id} to={`/doctors/${doctor.id}`} state={{ ...doctor }} className="group relative overflow-hidden rounded-3xl border border-line-soft bg-surface p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary-200 hover:shadow-xl hover:shadow-primary-500/10">
+            <Link key={doctor.id} to={`/doctors/${doctor.id}`} state={{ ...doctor, specializationId: id }} className="group relative overflow-hidden rounded-3xl border border-line-soft bg-surface p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary-200 hover:shadow-xl hover:shadow-primary-500/10">
               <span className="pointer-events-none absolute -end-12 -top-12 h-32 w-32 rounded-full bg-primary-100/40 blur-2xl transition-all group-hover:bg-primary-200/60 dark:bg-primary-500/10" />
               <div className="relative flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3.5">

@@ -3,11 +3,17 @@ import {
   accessTokenCache,
   clearAuth,
   refreshTokenCache,
-  saveAccessToken,
-  saveRefreshToken,
+  saveTokens,
 } from '../stores/auth'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+export const SESSION_EXPIRED_EVENT = 'clinic:session-expired'
+
+function notifySessionExpired() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT))
+  }
+}
 
 export const api = axios.create({
   baseURL: `${API_BASE_URL}/api`,
@@ -32,9 +38,13 @@ async function refreshAccessToken(): Promise<string> {
     `${API_BASE_URL}/api/auth/refresh`,
     { refreshToken },
   )
-  saveAccessToken(data.accessToken)
-  saveRefreshToken(data.refreshToken)
+  saveTokens(data)
   return data.accessToken
+}
+
+function isAuthEndpoint(url?: string): boolean {
+  if (!url) return false
+  return url.includes('/auth/login') || url.includes('/auth/register') || url.includes('/auth/refresh')
 }
 
 api.interceptors.response.use(
@@ -43,13 +53,15 @@ api.interceptors.response.use(
     const original = error.config as (typeof error.config & { _retry?: boolean }) | undefined
     const status = error.response?.status
 
-    // Business errors (400) and rate limit (429) pass through for the UI to show
-    if (!original || !status || status !== 401) {
+    // Business errors (400), rate limit (429), and auth endpoint 401s pass through for the UI to show
+    if (!original || !status || status !== 401 || isAuthEndpoint(original.url)) {
       return Promise.reject(error)
     }
 
     if (original._retry) {
+      const hadSession = Boolean(accessTokenCache() || refreshTokenCache())
       clearAuth()
+      if (hadSession) notifySessionExpired()
       return Promise.reject(error)
     }
 
@@ -65,7 +77,9 @@ api.interceptors.response.use(
       original.headers.Authorization = `Bearer ${newToken}`
       return api(original)
     } catch {
+      const hadSession = Boolean(accessTokenCache() || refreshTokenCache())
       clearAuth()
+      if (hadSession) notifySessionExpired()
       return Promise.reject(error)
     }
   },

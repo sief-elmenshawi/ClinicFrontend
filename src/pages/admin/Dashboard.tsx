@@ -20,6 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAdminDashboard } from '../../api/adminDashboard'
+import { useToday } from '../../hooks/useToday'
 import { Avatar } from '../../components/ui/avatar'
 import { Badge, type BadgeProps } from '../../components/ui/badge'
 import { DateStrip } from '../../components/ui/DateStrip'
@@ -39,8 +40,8 @@ const STATUS: Record<string, { label: string; variant: BadgeProps['variant'] }> 
 
 export function DashboardPage() {
   const email = useAuthStore((s) => s.user?.email)
-  const [today] = useState(() => new Date())
-  const [selectedDate, setSelectedDate] = useState(() => format(today, 'yyyy-MM-dd'))
+  const today = useToday()
+  const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
 
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, index) => {
@@ -89,7 +90,9 @@ export function DashboardPage() {
             </p>
           </div>
           <div className="rounded-2xl bg-white/12 px-5 py-3 text-center backdrop-blur ring-1 ring-white/15">
-            <p className="text-[11px] font-bold text-white/70">تاريخ اليوم</p>
+            <p className="text-[11px] font-bold text-white/70">
+              {selectedDate === format(today, 'yyyy-MM-dd') ? 'تاريخ اليوم' : 'التاريخ المحدد'}
+            </p>
             <p className="mt-1 flex items-center gap-2 text-sm font-black">
               <CalendarDays className="h-4 w-4" />
               {formatArabicDate(`${selectedDate}T00:00:00`)}
@@ -128,7 +131,7 @@ export function DashboardPage() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="الأطباء" value={overview.doctorsCount} hint="كوادر طبية مسجلة" icon={Stethoscope} tone="sky" to="/admin/doctors" />
             <StatCard label="المرضى" value={overview.patientsCount} hint="حسابات مرضى نشطة" icon={Users} tone="rose" />
-            <StatCard label="التخصصات" value={overview.clinicsCount} hint="عيادات مسجلة في النظام" icon={Tags} tone="primary" to="/admin/specializations" />
+            <StatCard label="العيادات" value={overview.clinicsCount} hint="عيادات مسجلة في النظام" icon={Tags} tone="primary" to="/admin/specializations" />
             <StatCard label="أطباء يعملون" value={`${overview.doctorsWorking}/${overview.doctorsScheduled}`} hint={`${overview.doctorsAbsent} غائب · ${overview.doctorsFree} متاح`} icon={HeartPulse} tone="emerald" />
           </div>
 

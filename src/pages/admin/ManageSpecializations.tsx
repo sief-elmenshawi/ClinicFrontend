@@ -7,6 +7,7 @@ import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
 import { Input } from '../../components/ui/input'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { Pagination } from '../../components/ui/Pagination'
 import { ErrorState } from '../../components/ui/States'
 import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
@@ -27,13 +28,18 @@ export function ManageSpecializationsPage() {
   const [name, setName] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
+  const [pageNumber, setPageNumber] = useState(1)
 
-  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
+  const specsQuery = useQuery({
+    queryKey: ['specializations', pageNumber],
+    queryFn: () => getSpecializations(pageNumber, 50),
+  })
 
   const create = useMutation({
     mutationFn: createSpecialization,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['specializations'] })
+      void queryClient.invalidateQueries({ queryKey: ['clinics'] })
       void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
       setName('')
       setError(null)
@@ -81,7 +87,13 @@ export function ManageSpecializationsPage() {
 
           <form
             className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-start"
-            onSubmit={(event) => { event.preventDefault(); setError(null); create.mutate({ name }) }}
+            onSubmit={(event) => {
+              event.preventDefault()
+              const trimmed = name.trim()
+              if (!trimmed) return
+              setError(null)
+              create.mutate({ name: trimmed })
+            }}
           >
             <Input
               label="اسم التخصص"
@@ -132,6 +144,16 @@ export function ManageSpecializationsPage() {
             </div>
           ))}
         </div>
+      )}
+
+      {specsQuery.data && (
+        <Pagination
+          pageNumber={specsQuery.data.pageNumber}
+          totalPages={specsQuery.data.totalPages}
+          hasPreviousPage={specsQuery.data.hasPreviousPage}
+          hasNextPage={specsQuery.data.hasNextPage}
+          onPageChange={setPageNumber}
+        />
       )}
     </div>
   )

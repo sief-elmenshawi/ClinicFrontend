@@ -51,8 +51,9 @@ export function ProtectedLayout({ role }: { role: Role }) {
   const closeMenu = () => setOpenPath(null)
 
   const items = NAV_ITEMS[role]
+  const basePath = `/${role.toLowerCase()}`
   const pageTitle =
-    items.find((item) => item.to !== `/${role}` && location.pathname.startsWith(item.to))?.label ??
+    items.find((item) => item.to !== basePath && location.pathname.startsWith(item.to))?.label ??
     TITLES[role]
 
   const handleLogout = () => {
@@ -96,12 +97,12 @@ export function ProtectedLayout({ role }: { role: Role }) {
             القائمة الرئيسية
           </p>
           {items.map((item) => {
-            const active = item.to === `/${role}` ? location.pathname === item.to : location.pathname.startsWith(item.to)
+            const active = item.to === basePath ? location.pathname === item.to : location.pathname.startsWith(item.to)
             return (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === `/${role}`}
+                end={item.to === basePath}
                 onClick={closeMenu}
                 className={cn(
                   'group relative flex items-center gap-3 rounded-2xl px-3.5 py-3 text-sm font-bold transition-all duration-200',

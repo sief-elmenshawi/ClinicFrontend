@@ -23,16 +23,26 @@ export async function getPatientAppointments(
   return data
 }
 
+export async function getDoctorAppointmentsPage(
+  doctorId: number,
+  date?: string,
+  pageNumber = 1,
+  pageSize = 50,
+): Promise<PagedResult<AppointmentDto>> {
+  const { data } = await api.get<PagedResult<AppointmentDto>>(
+    `/appointments/doctor/${doctorId}`,
+    { params: { date, pageNumber, pageSize } },
+  )
+  return data
+}
+
 export async function getDoctorAppointments(
   doctorId: number,
   date?: string,
   pageNumber = 1,
   pageSize = 50,
 ): Promise<AppointmentDto[]> {
-  const { data } = await api.get<PagedResult<AppointmentDto>>(
-    `/appointments/doctor/${doctorId}`,
-    { params: { date, pageNumber, pageSize } },
-  )
+  const data = await getDoctorAppointmentsPage(doctorId, date, pageNumber, pageSize)
   return data.items
 }
 

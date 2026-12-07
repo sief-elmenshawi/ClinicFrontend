@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react'
 import { getClinics } from '../api/clinics'
-import { getSpecializations } from '../api/specializations'
+import { getAllSpecializations } from '../api/specializations'
 import { Button } from '../components/ui/button'
 import { ErrorState } from '../components/ui/States'
 import { SectionHeading } from '../components/ui/PageHeader'
@@ -57,10 +57,10 @@ export function HomePage() {
   const user = useAuthStore((s) => s.user)
   const [query, setQuery] = useState('')
 
-  const specsQuery = useQuery({ queryKey: ['specializations'], queryFn: () => getSpecializations(1, 50) })
+  const specsQuery = useQuery({ queryKey: ['specializations', 'all'], queryFn: getAllSpecializations })
   const clinicsQuery = useQuery({ queryKey: ['clinics'], queryFn: getClinics, retry: 0 })
 
-  const specializations = specsQuery.data?.items ?? []
+  const specializations = specsQuery.data ?? []
   const term = query.trim()
   const filtered = term
     ? specializations.filter((spec) => spec.name.includes(term) || spec.name.toLowerCase().includes(term.toLowerCase()))
@@ -122,8 +122,8 @@ export function HomePage() {
 
             <div className="mt-9 grid max-w-lg grid-cols-3 gap-2.5 sm:gap-3">
               {[
-                { value: `${specializations.length}+`, label: 'تخصص طبي' },
-                { value: `${clinicsQuery.data?.length ?? 0}`, label: 'عيادة مسجّلة' },
+                { value: specsQuery.isPending ? '—' : `${specializations.length}+`, label: 'تخصص طبي' },
+                { value: clinicsQuery.isPending || clinicsQuery.isError ? '—' : `${clinicsQuery.data?.length ?? 0}`, label: 'عيادة مسجّلة' },
                 { value: '24/7', label: 'حجز أونلاين' },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl bg-white/10 px-3 py-3 text-center backdrop-blur-sm ring-1 ring-white/10">

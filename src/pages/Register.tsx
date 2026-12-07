@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
+import { format } from 'date-fns'
 import { ArrowLeft, CalendarDays, Eye, EyeOff, Lock, Mail, ShieldCheck, TriangleAlert, User } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -14,8 +15,8 @@ import { useAuthStore } from '../stores/auth'
 
 const schema = z
   .object({
-    fullName: z.string().min(3, 'الاسم 3 أحرف على الأقل'),
-    email: z.string().email('بريد إلكتروني غير صالح'),
+    fullName: z.string().trim().min(3, 'الاسم 3 أحرف على الأقل'),
+    email: z.string().trim().email('بريد إلكتروني غير صالح'),
     password: z.string().min(6, 'كلمة المرور 6 أحرف على الأقل'),
     confirmPassword: z.string(),
     dateOfBirth: z.string().min(1, 'أدخل تاريخ الميلاد'),
@@ -32,6 +33,7 @@ export function RegisterPage() {
   const setTokens = useAuthStore((s) => s.setTokens)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const registeredEmailRef = useRef<string | null>(null)
 
   const {
     register: registerField,
@@ -41,18 +43,28 @@ export function RegisterPage() {
 
   const mutation = useMutation({
     mutationFn: async (values: FormValues) => {
-      await register({
-        fullName: values.fullName,
-        email: values.email,
-        password: values.password,
-        // Keep the date in local calendar time, not shifted to UTC.
-        dateOfBirth: `${values.dateOfBirth}T00:00:00`,
-      })
+      if (registeredEmailRef.current !== values.email) {
+        await register({
+          fullName: values.fullName,
+          email: values.email,
+          password: values.password,
+          // Keep the date in local calendar time, not shifted to UTC.
+          dateOfBirth: `${values.dateOfBirth}T00:00:00`,
+        })
+        registeredEmailRef.current = values.email
+      }
       const tokens = await login({ email: values.email, password: values.password })
       setTokens(tokens)
     },
-    onSuccess: () => navigate('/patient'),
-    onError: (err) => setError(getApiError(err, 'فشل إنشاء الحساب')),
+    onSuccess: () => navigate('/patient', { replace: true }),
+    onError: (err) => {
+      const msg = getApiError(err, 'فشل إنشاء الحساب')
+      setError(
+        registeredEmailRef.current
+          ? `تم إنشاء الحساب بالفعل، لكن تعذّر تسجيل الدخول تلقائيًا (${msg}). أعد المحاولة أو سجّل الدخول.`
+          : msg,
+      )
+    },
   })
 
   return (
@@ -82,7 +94,7 @@ export function RegisterPage() {
 
         <Input label="الاسم الكامل" icon={<User className="h-4 w-4" />} error={errors.fullName?.message} placeholder="محمد أحمد" {...registerField('fullName')} />
         <Input label="البريد الإلكتروني" type="email" icon={<Mail className="h-4 w-4" />} error={errors.email?.message} placeholder="name@example.com" {...registerField('email')} />
-        <Input label="تاريخ الميلاد" type="date" max={new Date().toISOString().slice(0, 10)} icon={<CalendarDays className="h-4 w-4" />} error={errors.dateOfBirth?.message} {...registerField('dateOfBirth')} />
+        <Input label="تاريخ الميلاد" type="date" max={format(new Date(), 'yyyy-MM-dd')} icon={<CalendarDays className="h-4 w-4" />} error={errors.dateOfBirth?.message} {...registerField('dateOfBirth')} />
         <Input
           label="كلمة المرور"
           type={showPassword ? 'text' : 'password'}

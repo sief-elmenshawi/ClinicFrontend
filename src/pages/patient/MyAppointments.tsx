@@ -30,7 +30,7 @@ import { StatCard } from '../../components/ui/StatCard'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { useCurrentPatient } from '../../hooks/useCurrentPatient'
-import { formatDateWithTime, formatShortDate, formatTime } from '../../lib/date'
+import { formatDateWithTime, formatTime, parseDateInput } from '../../lib/date'
 import { cn } from '../../lib/utils'
 import { AppointmentStatus, type AppointmentDto } from '../../types'
 
@@ -53,7 +53,13 @@ function localDateTimeValue(offsetMinutes = 0) {
 }
 
 export function MyAppointmentsPage() {
-  const { data: patient, isPending: loadingPatient, isError: patientError } = useCurrentPatient()
+  const {
+    data: patient,
+    isPending: loadingPatient,
+    isError: isPatientError,
+    error: patientError,
+    refetch: refetchPatient,
+  } = useCurrentPatient()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const { toast } = useToast()
@@ -75,6 +81,8 @@ export function MyAppointmentsPage() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['appointments', 'patient'] })
     void queryClient.invalidateQueries({ queryKey: ['slots'] })
+    void queryClient.invalidateQueries({ queryKey: ['ratings'] })
+    void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
   }
 
   const cancel = useMutation({
@@ -106,7 +114,7 @@ export function MyAppointmentsPage() {
     filter === 'cancelled' ? cancelled :
     items
 
-  if (loadingPatient || appointmentsQuery.isPending) {
+  if (loadingPatient) {
     return (
       <div className="space-y-5">
         <Skeleton className="h-16 w-80 rounded-2xl" />
@@ -116,8 +124,24 @@ export function MyAppointmentsPage() {
     )
   }
 
-  if (patientError || !patient) {
-    return <ErrorState error={patientError} fallback="لم يتم العثور على بروفايل المريض المرتبط بهذا الحساب" />
+  if (isPatientError || !patient) {
+    return (
+      <ErrorState
+        error={patientError}
+        onRetry={() => void refetchPatient()}
+        fallback="لم يتم العثور على بروفايل المريض المرتبط بهذا الحساب"
+      />
+    )
+  }
+
+  if (appointmentsQuery.isLoading) {
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-16 w-80 rounded-2xl" />
+        <div className="grid gap-4 sm:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-32 rounded-3xl" />)}</div>
+        <Skeleton className="h-64 rounded-3xl" />
+      </div>
+    )
   }
 
   return (
@@ -171,14 +195,14 @@ export function MyAppointmentsPage() {
         <div className="space-y-4">
           {visible.map((appointment) => {
             const canAct = actionable(appointment.status)
-            const date = new Date(appointment.appointmentDateTime)
+            const parsedDate = parseDateInput(appointment.appointmentDateTime)
             return (
               <Card key={appointment.id} className="overflow-hidden">
                 <div className={cn('h-1 w-full', appointment.status === AppointmentStatus.Completed ? 'bg-success-500' : appointment.status === AppointmentStatus.Cancelled || appointment.status === AppointmentStatus.NoShow ? 'bg-danger-400' : 'bg-primary-500')} />
                 <CardContent className="p-5 sm:p-6">
                   <div className="flex flex-wrap items-start gap-4">
                     <span className="flex h-16 w-16 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/20">
-                      <span className="text-xl font-black leading-none">{formatShortDate(date).slice(0, formatShortDate(date).indexOf('/'))}</span>
+                      <span className="text-xl font-black leading-none">{parsedDate ? parsedDate.getDate() : '—'}</span>
                       <span className="mt-1 text-[10px] font-bold text-primary-100">{formatTime(appointment.appointmentDateTime)}</span>
                     </span>
                     <Avatar name={appointment.doctorName} size="md" />
@@ -237,10 +261,18 @@ export function MyAppointmentsPage() {
             <Button
               loading={reschedule.isPending}
               disabled={!newDateTime}
-              onClick={() => rescheduling && reschedule.mutate({
-                appointmentId: rescheduling.id,
-                newDateTime: newDateTime.length === 16 ? `${newDateTime}:00` : newDateTime,
-              })}
+              onClick={() => {
+                if (!rescheduling) return
+                const parsed = parseDateInput(newDateTime)
+                if (!parsed || parsed.getTime() <= Date.now()) {
+                  toast('اختر موعدًا قادمًا صالحًا', 'error')
+                  return
+                }
+                reschedule.mutate({
+                  appointmentId: rescheduling.id,
+                  newDateTime: newDateTime.length === 16 ? `${newDateTime}:00` : newDateTime,
+                })
+              }}
               icon={<CalendarClock className="h-4 w-4" />}
             >
               تأكيد التأجيل
