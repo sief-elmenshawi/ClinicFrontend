@@ -2,10 +2,12 @@ import { Compass, Home, LayoutDashboard } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { useLanguage } from '../hooks/useLanguage'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useAuthStore } from '../stores/auth'
 
 export function NotFoundPage() {
   const { tr } = useLanguage()
+  usePageTitle('404')
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const dashboardPath = user?.role === 'Admin' ? '/admin' : user?.role === 'Doctor' ? '/doctor' : '/patient'

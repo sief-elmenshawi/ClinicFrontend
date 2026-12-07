@@ -9,6 +9,7 @@ import { ErrorState } from '../components/ui/States'
 import { SearchField } from '../components/ui/SearchField'
 import { Skeleton } from '../components/ui/spinner'
 import { useLanguage } from '../hooks/useLanguage'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 type Sort = 'default' | 'fee-asc' | 'fee-desc' | 'name'
 
@@ -44,6 +45,7 @@ export function SpecializationDoctorsPage() {
   }, [doctorsQuery.data, query, sort, lang])
 
   const name = specQuery.data?.name ?? tr('التخصص', 'Specialization')
+  usePageTitle(validId ? name : tr('التخصص', 'Specialization'))
 
   if (!validId) {
     return <ErrorState error={null} fallback={tr('معرّف التخصص غير صالح', 'Invalid specialization ID')} />

@@ -26,6 +26,7 @@ import { SectionHeading } from '../components/ui/PageHeader'
 import { SearchField } from '../components/ui/SearchField'
 import { Skeleton } from '../components/ui/spinner'
 import { useLanguage } from '../hooks/useLanguage'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useAuthStore } from '../stores/auth'
 
 const SPEC_ICONS = [Stethoscope, HeartPulse, ShieldCheck, Users, CalendarCheck2, Clock3, Star, BadgeCheck]
@@ -42,6 +43,7 @@ const SPEC_GRADIENTS = [
 
 export function HomePage() {
   const { lang, tr } = useLanguage()
+  usePageTitle(tr('الرئيسية', 'Home'))
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const [query, setQuery] = useState('')

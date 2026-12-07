@@ -31,6 +31,7 @@ import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { useCurrentPatient } from '../../hooks/useCurrentPatient'
 import { useLanguage } from '../../hooks/useLanguage'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { formatDateWithTime, formatTime, parseDateInput } from '../../lib/date'
 import { cn } from '../../lib/utils'
 import { AppointmentStatus, type AppointmentDto } from '../../types'
@@ -48,6 +49,7 @@ function localDateTimeValue(offsetMinutes = 0) {
 
 export function MyAppointmentsPage() {
   const { lang, tr } = useLanguage()
+  usePageTitle(tr('حجوزاتي', 'My Appointments'))
   const {
     data: patient,
     isPending: loadingPatient,

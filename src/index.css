@@ -4,6 +4,7 @@
 
 @theme {
   --font-sans: "Cairo", "Segoe UI", system-ui, ui-sans-serif, sans-serif;
+  --font-en: "Plus Jakarta Sans", "Segoe UI", system-ui, ui-sans-serif, sans-serif;
 
   /* ── Brand: Medical Teal ─────────────────────── */
   --color-primary-50: #f0fdfa;
@@ -146,6 +147,10 @@
     margin: 0;
     min-height: 100dvh;
     text-rendering: optimizeLegibility;
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-en);
   }
 
   ::selection {

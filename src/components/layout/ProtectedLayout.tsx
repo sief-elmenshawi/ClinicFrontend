@@ -66,6 +66,12 @@ export function ProtectedLayout({ role }: { role: Role }) {
 
   return (
     <div className="flex min-h-screen bg-canvas">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[120] focus:rounded-xl focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-sm focus:font-black focus:text-white focus:shadow-lg"
+      >
+        {tr('الانتقال إلى المحتوى', 'Skip to main content')}
+      </a>
       {/* Sidebar */}
       <aside
         className={cn(
@@ -183,7 +189,7 @@ export function ProtectedLayout({ role }: { role: Role }) {
           <ThemeToggle />
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 p-4 animate-fade-in sm:p-6 lg:p-8">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 p-4 outline-none animate-fade-in sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

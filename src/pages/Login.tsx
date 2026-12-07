@@ -11,25 +11,14 @@ import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLanguage } from '../hooks/useLanguage'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { resolvePostAuthPath } from '../lib/navigation'
 import { useAuthStore } from '../stores/auth'
-import type { Role } from '../types'
-
-const HOME_BY_ROLE: Record<Role, string> = {
-  Admin: '/admin',
-  Doctor: '/doctor',
-  Patient: '/patient',
-}
-
-function resolveDestination(role: Role, from?: string): string {
-  if (from && from.startsWith('/') && !from.startsWith('//') && from !== '/login' && from !== '/register') {
-    if (from.startsWith(`/${role.toLowerCase()}`)) return from
-    if (role === 'Patient' && !from.startsWith('/admin') && !from.startsWith('/doctor')) return from
-  }
-  return HOME_BY_ROLE[role]
-}
 
 export function LoginPage() {
   const { tr } = useLanguage()
+  usePageTitle(tr('تسجيل الدخول', 'Sign In'))
+
   const navigate = useNavigate()
   const location = useLocation()
   const setTokens = useAuthStore((s) => s.setTokens)
@@ -59,7 +48,7 @@ export function LoginPage() {
     onSuccess: (tokens) => {
       setTokens(tokens)
       const role = useAuthStore.getState().user?.role ?? 'Patient'
-      navigate(resolveDestination(role, from), { replace: true })
+      navigate(resolvePostAuthPath(role, from), { replace: true })
     },
     onError: (err) => setError(getApiError(err, tr('فشل تسجيل الدخول', 'Sign in failed'))),
   })
@@ -77,7 +66,12 @@ export function LoginPage() {
         </>
       }
     >
-      <form onSubmit={handleSubmit((values) => { setError(null); mutation.mutate(values) })} className="space-y-5" noValidate>
+      <form
+        onChange={() => { if (error) setError(null) }}
+        onSubmit={handleSubmit((values) => { setError(null); mutation.mutate(values) })}
+        className="space-y-5"
+        noValidate
+      >
         {error && (
           <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-danger-50 p-3.5 text-sm font-bold text-danger-600 ring-1 ring-danger-100 dark:bg-danger-500/10 dark:text-danger-400 dark:ring-danger-500/20">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" />

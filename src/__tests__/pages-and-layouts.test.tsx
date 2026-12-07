@@ -9,6 +9,7 @@ import { ToastProvider } from '../components/ui/toast'
 import { DoctorSchedulePage } from '../pages/doctor/MySchedule'
 import { MyAppointmentsPage } from '../pages/patient/MyAppointments'
 import { SpecializationDoctorsPage } from '../pages/SpecializationDoctors'
+import { resolvePostAuthPath } from '../lib/navigation'
 import { RequireRole } from '../routes/guards'
 import { useAuthStore } from '../stores/auth'
 
@@ -105,5 +106,13 @@ describe('Regression tests for fixed UI/routing bugs', () => {
       expect(screen.getByText('Login Page')).toBeInTheDocument()
     })
     expect(useAuthStore.getState().accessToken).toBeNull()
+  })
+
+  it('resolvePostAuthPath keeps /doctors/:id for Patient while blocking /doctor and /admin', () => {
+    expect(resolvePostAuthPath('Patient', '/doctors/5')).toBe('/doctors/5')
+    expect(resolvePostAuthPath('Patient', '/doctor')).toBe('/patient')
+    expect(resolvePostAuthPath('Patient', '/admin/doctors')).toBe('/patient')
+    expect(resolvePostAuthPath('Admin', '/admin/doctors')).toBe('/admin/doctors')
+    expect(resolvePostAuthPath('Doctor', '/doctors/5')).toBe('/doctor')
   })
 })

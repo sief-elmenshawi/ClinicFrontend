@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { format } from 'date-fns'
+import { useCallback, useEffect, useState } from 'react'
 
 function msUntilNextMidnight(from: Date): number {
   const next = new Date(from)
@@ -27,4 +28,26 @@ export function useToday(): Date {
   }, [today])
 
   return today
+}
+
+export function useSyncedDate(today: Date): [string, (value: string) => void] {
+  const todayStr = format(today, 'yyyy-MM-dd')
+  const [state, setState] = useState(() => ({
+    selected: todayStr,
+    pinnedToday: todayStr,
+  }))
+
+  const selectedDate =
+    state.selected === state.pinnedToday && state.pinnedToday !== todayStr
+      ? todayStr
+      : state.selected
+
+  const setSelectedDate = useCallback(
+    (value: string) => {
+      setState({ selected: value, pinnedToday: todayStr })
+    },
+    [todayStr],
+  )
+
+  return [selectedDate, setSelectedDate]
 }

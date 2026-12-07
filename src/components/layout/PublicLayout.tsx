@@ -44,6 +44,12 @@ export function PublicLayout() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[120] focus:rounded-xl focus:bg-primary-600 focus:px-4 focus:py-2 focus:text-sm focus:font-black focus:text-white focus:shadow-lg"
+      >
+        {tr('الانتقال إلى المحتوى', 'Skip to main content')}
+      </a>
       <header className="sticky top-0 z-40 glass border-b border-line/70">
         <div className="mx-auto flex h-[70px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="group flex items-center gap-3">
@@ -146,7 +152,7 @@ export function PublicLayout() {
         )}
       </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-8 pb-16 animate-fade-in sm:px-6 lg:px-8 lg:pt-10">
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-7xl flex-1 px-4 pt-8 pb-16 outline-none animate-fade-in sm:px-6 lg:px-8 lg:pt-10">
         <Outlet />
       </main>
 

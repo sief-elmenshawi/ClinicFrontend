@@ -34,7 +34,8 @@ import { useToast } from '../../components/ui/use-toast'
 import { AppointmentStatus, type AppointmentDto, type PagedResult } from '../../types'
 import { useCurrentDoctor } from '../../hooks/useCurrentDoctor'
 import { useLanguage } from '../../hooks/useLanguage'
-import { useToday } from '../../hooks/useToday'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useSyncedDate, useToday } from '../../hooks/useToday'
 import { cn } from '../../lib/utils'
 import { formatDateWithTime, formatTime } from '../../lib/date'
 
@@ -42,6 +43,7 @@ type Filter = 'all' | 'active' | 'completed' | 'cancelled'
 
 export function DoctorSchedulePage() {
   const { lang, tr } = useLanguage()
+  usePageTitle(tr('جدول الحجوزات', 'Schedule'))
   const {
     data: doctor,
     isPending: loadingDoctor,
@@ -53,7 +55,7 @@ export function DoctorSchedulePage() {
   const { toast } = useToast()
 
   const today = useToday()
-  const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [selectedDate, setSelectedDate] = useSyncedDate(today)
   const [pageNumber, setPageNumber] = useState(1)
   const [filter, setFilter] = useState<Filter>('all')
   const [notesTarget, setNotesTarget] = useState<AppointmentDto | null>(null)

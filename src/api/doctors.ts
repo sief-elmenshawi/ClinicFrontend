@@ -33,6 +33,17 @@ export async function getAllDoctors(pageNumber = 1, pageSize = 50): Promise<Page
   return data
 }
 
+export async function getAllDoctorsUnpaged(): Promise<DoctorListItemDto[]> {
+  const first = await getAllDoctors(1, 100)
+  if (first.totalPages <= 1) return first.items
+
+  const restPages = Array.from({ length: first.totalPages - 1 }, (_, index) =>
+    getAllDoctors(index + 2, 100),
+  )
+  const rest = await Promise.all(restPages)
+  return [first, ...rest].flatMap((page) => page.items)
+}
+
 export async function getDoctorsBySpecialization(
   specializationId: number,
 ): Promise<DoctorDto[]> {

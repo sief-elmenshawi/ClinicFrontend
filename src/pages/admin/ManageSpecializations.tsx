@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Plus, SearchX, Sparkles, Tags } from 'lucide-react'
 import { getApiError } from '../../api/client'
-import { createSpecialization, getSpecializations } from '../../api/specializations'
+import { createSpecialization, getAllSpecializations, getSpecializations } from '../../api/specializations'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
 import { Input } from '../../components/ui/input'
@@ -13,6 +13,7 @@ import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { useLanguage } from '../../hooks/useLanguage'
+import { usePageTitle } from '../../hooks/usePageTitle'
 
 const GRADIENTS = [
   'from-primary-500 to-primary-700',
@@ -25,6 +26,7 @@ const GRADIENTS = [
 
 export function ManageSpecializationsPage() {
   const { tr } = useLanguage()
+  usePageTitle(tr('التخصصات الطبية', 'Specializations'))
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [name, setName] = useState('')
@@ -32,9 +34,15 @@ export function ManageSpecializationsPage() {
   const [query, setQuery] = useState('')
   const [pageNumber, setPageNumber] = useState(1)
 
+  const hasQuery = query.trim().length > 0
   const specsQuery = useQuery({
     queryKey: ['specializations', pageNumber],
     queryFn: () => getSpecializations(pageNumber, 50),
+  })
+  const allSpecsSearchQuery = useQuery({
+    queryKey: ['specializations', 'all'],
+    queryFn: getAllSpecializations,
+    enabled: hasQuery && (specsQuery.data?.totalPages ?? 1) > 1,
   })
 
   const create = useMutation({
@@ -52,9 +60,12 @@ export function ManageSpecializationsPage() {
 
   const items = useMemo(() => {
     const term = query.trim()
-    const list = specsQuery.data?.items ?? []
+    const isCrossPage = term.length > 0 && (specsQuery.data?.totalPages ?? 1) > 1
+    const list = isCrossPage
+      ? (allSpecsSearchQuery.data ?? specsQuery.data?.items ?? [])
+      : (specsQuery.data?.items ?? [])
     return term ? list.filter((spec) => spec.name.includes(term) || spec.name.toLowerCase().includes(term.toLowerCase())) : list
-  }, [query, specsQuery.data])
+  }, [query, specsQuery.data, allSpecsSearchQuery.data])
 
   return (
     <div className="space-y-6 animate-fade-in-up">
@@ -100,7 +111,10 @@ export function ManageSpecializationsPage() {
             <Input
               label={tr('اسم التخصص', 'Specialization Name')}
               value={name}
-              onChange={(event) => setName(event.target.value)}
+              onChange={(event) => {
+                setName(event.target.value)
+                if (error) setError(null)
+              }}
               placeholder={tr('مثال: قلب وأوعية دموية', 'e.g. Cardiology')}
               maxLength={100}
               className="sm:max-w-md"
@@ -148,7 +162,7 @@ export function ManageSpecializationsPage() {
         </div>
       )}
 
-      {specsQuery.data && (
+      {specsQuery.data && !hasQuery && (
         <Pagination
           pageNumber={specsQuery.data.pageNumber}
           totalPages={specsQuery.data.totalPages}

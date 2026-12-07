@@ -28,7 +28,8 @@ import { ErrorState } from '../components/ui/States'
 import { Skeleton } from '../components/ui/spinner'
 import { useToast } from '../components/ui/use-toast'
 import { useLanguage } from '../hooks/useLanguage'
-import { useToday } from '../hooks/useToday'
+import { usePageTitle } from '../hooks/usePageTitle'
+import { useSyncedDate, useToday } from '../hooks/useToday'
 import { formatArabicDate, formatShortDate, formatTime, parseDateInput } from '../lib/date'
 import { useAuthStore } from '../stores/auth'
 
@@ -55,13 +56,7 @@ export function DoctorProfilePage() {
 
   const stateDoctor = (location.state as DoctorInfo | undefined) ?? null
   const today = useToday()
-  const [selectedDate, setSelectedDate] = useState(() => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
-  })
+  const [selectedDate, setSelectedDate] = useSyncedDate(today)
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null)
 
   const specsQuery = useQuery({
@@ -87,6 +82,7 @@ export function DoctorProfilePage() {
   })
 
   const doctor: DoctorInfo | null = stateDoctor ?? fallbackQuery.data ?? null
+  usePageTitle(doctor ? tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`) : tr('ملف الطبيب', 'Doctor Profile'))
   const specializationId =
     doctor?.specializationId ??
     specsQuery.data?.find((spec) => spec.name === doctor?.specializationName)?.id

@@ -8,6 +8,7 @@ import { PublicLayout } from './components/layout/PublicLayout'
 import { ScrollToTop } from './components/layout/ScrollToTop'
 import { RedirectIfAuthed, RequireRole } from './routes/guards'
 import { FullPageSpinner } from './components/ui/spinner'
+import { OfflineBanner } from './components/ui/OfflineBanner'
 import { ToastProvider } from './components/ui/toast'
 import { ErrorBoundary } from './components/ui/ErrorBoundary'
 
@@ -49,6 +50,7 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
           <ToastProvider>
+            <OfflineBanner />
             <ScrollToTop />
             <Suspense fallback={<FullPageSpinner message={tr('جاري تحميل الصفحة...', 'Loading page...')} />}>
               <Routes>

@@ -17,7 +17,7 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { getAdminDashboard } from '../../api/adminDashboard'
 import { Avatar } from '../../components/ui/avatar'
@@ -28,15 +28,17 @@ import { ErrorState } from '../../components/ui/States'
 import { StatCard } from '../../components/ui/StatCard'
 import { Skeleton } from '../../components/ui/spinner'
 import { useLanguage } from '../../hooks/useLanguage'
-import { useToday } from '../../hooks/useToday'
+import { usePageTitle } from '../../hooks/usePageTitle'
+import { useSyncedDate, useToday } from '../../hooks/useToday'
 import { useAuthStore } from '../../stores/auth'
 import { formatArabicDate, formatTime } from '../../lib/date'
 
 export function DashboardPage() {
   const { lang, tr } = useLanguage()
+  usePageTitle(tr('لوحة التحكم', 'Admin Dashboard'))
   const email = useAuthStore((s) => s.user?.email)
   const today = useToday()
-  const [selectedDate, setSelectedDate] = useState(() => format(new Date(), 'yyyy-MM-dd'))
+  const [selectedDate, setSelectedDate] = useSyncedDate(today)
 
   const doctorStatus: Record<string, { label: string; variant: BadgeProps['variant'] }> = {
     Working: { label: tr('يعمل', 'Working'), variant: 'primary' },

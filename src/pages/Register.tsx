@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
-import { ArrowLeft, CalendarDays, Eye, EyeOff, Lock, Mail, ShieldCheck, TriangleAlert, User } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Eye, EyeOff, Mail, ShieldCheck, TriangleAlert, User } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -12,13 +12,17 @@ import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { useLanguage } from '../hooks/useLanguage'
+import { usePageTitle } from '../hooks/usePageTitle'
 import { useAuthStore } from '../stores/auth'
 
 export function RegisterPage() {
   const { tr } = useLanguage()
+  usePageTitle(tr('إنشاء حساب', 'Create Account'))
+
   const navigate = useNavigate()
   const setTokens = useAuthStore((s) => s.setTokens)
   const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const registeredEmailRef = useRef<string | null>(null)
 
@@ -90,6 +94,7 @@ export function RegisterPage() {
       }
     >
       <form
+        onChange={() => { if (error) setError(null) }}
         onSubmit={handleSubmit((values) => { setError(null); mutation.mutate(values) })}
         className="space-y-4"
         noValidate
@@ -121,7 +126,23 @@ export function RegisterPage() {
           placeholder={tr('6 أحرف على الأقل', 'At least 6 characters')}
           {...registerField('password')}
         />
-        <Input label={tr('تأكيد كلمة المرور', 'Confirm Password')} type="password" icon={<Lock className="h-4 w-4" />} error={errors.confirmPassword?.message} placeholder={tr('أعد كتابة كلمة المرور', 'Re-enter your password')} {...registerField('confirmPassword')} />
+        <Input
+          label={tr('تأكيد كلمة المرور', 'Confirm Password')}
+          type={showConfirmPassword ? 'text' : 'password'}
+          icon={
+            <button
+              type="button"
+              onClick={() => setShowConfirmPassword((value) => !value)}
+              aria-label={showConfirmPassword ? tr('إخفاء تأكيد كلمة المرور', 'Hide confirm password') : tr('إظهار تأكيد كلمة المرور', 'Show confirm password')}
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-surface-2 hover:text-primary-600"
+            >
+              {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          }
+          error={errors.confirmPassword?.message}
+          placeholder={tr('أعد كتابة كلمة المرور', 'Re-enter your password')}
+          {...registerField('confirmPassword')}
+        />
 
         <div className="flex items-center gap-2 rounded-xl bg-success-50/70 px-3.5 py-2.5 text-xs font-bold text-success-700 dark:bg-success-500/10 dark:text-success-300">
           <ShieldCheck className="h-4 w-4 shrink-0" />

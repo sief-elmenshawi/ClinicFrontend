@@ -16,10 +16,6 @@ export interface RegisterCommand {
   dateOfBirth: string // yyyy-MM-ddThh:mm:ss
 }
 
-export interface RefreshTokenCommand {
-  refreshToken: string
-}
-
 // ── Common / Paging ────────────────────────────────
 export interface PagedResult<T> {
   items: T[]
@@ -93,14 +89,6 @@ export interface AddUnavailabilityCommand {
 export interface CurrentPatientDto {
   id: number
   fullName: string
-}
-
-export interface CreatePatientCommand {
-  fullName: string
-  email: string
-  password: string
-  dateOfBirth: string
-  medicalHistory: string | null
 }
 
 // ── Appointments ────────────────────────────────────

@@ -19,6 +19,7 @@ import {
   createDoctor,
   deleteDoctor,
   getAllDoctors,
+  getAllDoctorsUnpaged,
   type DoctorListItemDto,
 } from '../../api/doctors'
 import { getAllSpecializations } from '../../api/specializations'
@@ -35,6 +36,7 @@ import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { useLanguage } from '../../hooks/useLanguage'
+import { usePageTitle } from '../../hooks/usePageTitle'
 import { cn } from '../../lib/utils'
 
 const INPUT_CLASS =
@@ -59,6 +61,7 @@ const EMPTY_DOCTOR_FORM = {
 
 export function ManageDoctorsPage() {
   const { tr } = useLanguage()
+  usePageTitle(tr('إدارة الأطباء', 'Manage Doctors'))
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
@@ -81,6 +84,12 @@ export function ManageDoctorsPage() {
 
   const [query, setQuery] = useState('')
   const [specFilter, setSpecFilter] = useState('all')
+  const hasFilters = query.trim().length > 0 || specFilter !== 'all'
+  const allDoctorsSearchQuery = useQuery({
+    queryKey: ['doctors', 'all-search'],
+    queryFn: getAllDoctorsUnpaged,
+    enabled: hasFilters && (doctorsQuery.data?.totalPages ?? 1) > 1,
+  })
   const [createOpen, setCreateOpen] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
   const [doctorForm, setDoctorForm] = useState(EMPTY_DOCTOR_FORM)
@@ -149,7 +158,11 @@ export function ManageDoctorsPage() {
   })
 
   const specializations = specsQuery.data ?? []
-  const allDoctors = doctorsQuery.data?.items ?? []
+  const isCrossPageSearch = hasFilters && (doctorsQuery.data?.totalPages ?? 1) > 1
+  const allDoctors = isCrossPageSearch
+    ? (allDoctorsSearchQuery.data ?? doctorsQuery.data?.items ?? [])
+    : (doctorsQuery.data?.items ?? [])
+  const totalDoctorsCount = doctorsQuery.data?.totalCount ?? allDoctors.length
   const term = query.trim()
   const doctors = allDoctors.filter((doctor) => {
     const matchesQuery = !term || doctor.fullName.includes(term) || doctor.fullName.toLowerCase().includes(term.toLowerCase()) || doctor.specializationName.includes(term)
@@ -202,7 +215,7 @@ export function ManageDoctorsPage() {
 
           <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
             <Users className="h-4 w-4 text-primary-500" />
-            {tr(`${doctors.length} من ${allDoctors.length} طبيب`, `${doctors.length} of ${allDoctors.length} doctors`)}
+            {tr(`${doctors.length} من ${totalDoctorsCount} طبيب`, `${doctors.length} of ${totalDoctorsCount} doctors`)}
           </div>
 
           {doctors.length === 0 ? (
@@ -356,7 +369,7 @@ export function ManageDoctorsPage() {
             </div>
           )}
 
-          {doctorsQuery.data && (
+          {doctorsQuery.data && !hasFilters && (
             <Pagination
               pageNumber={doctorsQuery.data.pageNumber}
               totalPages={doctorsQuery.data.totalPages}
