@@ -12,6 +12,7 @@ import { ErrorState } from '../../components/ui/States'
 import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
+import { useLanguage } from '../../hooks/useLanguage'
 
 const GRADIENTS = [
   'from-primary-500 to-primary-700',
@@ -23,6 +24,7 @@ const GRADIENTS = [
 ]
 
 export function ManageSpecializationsPage() {
+  const { tr } = useLanguage()
   const queryClient = useQueryClient()
   const { toast } = useToast()
   const [name, setName] = useState('')
@@ -43,9 +45,9 @@ export function ManageSpecializationsPage() {
       void queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
       setName('')
       setError(null)
-      toast('تمت إضافة التخصص بنجاح')
+      toast(tr('تمت إضافة التخصص بنجاح', 'Specialization added successfully'))
     },
-    onError: (error) => setError(getApiError(error, 'فشل إضافة التخصص')),
+    onError: (error) => setError(getApiError(error, tr('فشل إضافة التخصص', 'Failed to add specialization'))),
   })
 
   const items = useMemo(() => {
@@ -57,13 +59,13 @@ export function ManageSpecializationsPage() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
-        eyebrow="إدارة النظام"
-        title="التخصصات الطبية"
-        description="أضف التخصصات المتاحة في العيادة ونظّم الأقسام الطبية."
+        eyebrow={tr('إدارة النظام', 'Administration')}
+        title={tr('التخصصات الطبية', 'Specializations')}
+        description={tr('أضف التخصصات المتاحة في العيادة ونظّم الأقسام الطبية.', 'Add clinic specializations and organize medical departments.')}
         icon={<Tags className="h-6 w-6" />}
         actions={
           <span className="rounded-full bg-primary-50 px-4 py-2 text-sm font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
-            {specsQuery.data?.totalCount ?? 0} تخصص
+            {specsQuery.data?.totalCount ?? 0} {tr('تخصص', 'specialties')}
           </span>
         }
       />
@@ -76,8 +78,8 @@ export function ManageSpecializationsPage() {
               <Plus className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-lg font-black text-ink">إضافة تخصص جديد</h2>
-              <p className="mt-0.5 text-sm text-ink-muted">مثال: قلب وأوعية دموية، عظام، أسنان</p>
+              <h2 className="text-lg font-black text-ink">{tr('إضافة تخصص جديد', 'Add New Specialization')}</h2>
+              <p className="mt-0.5 text-sm text-ink-muted">{tr('مثال: قلب وأوعية دموية، عظام، أسنان', 'e.g. Cardiology, Orthopedics, Dentistry')}</p>
             </div>
           </div>
 
@@ -96,15 +98,15 @@ export function ManageSpecializationsPage() {
             }}
           >
             <Input
-              label="اسم التخصص"
+              label={tr('اسم التخصص', 'Specialization Name')}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="مثال: قلب وأوعية دموية"
+              placeholder={tr('مثال: قلب وأوعية دموية', 'e.g. Cardiology')}
               maxLength={100}
               className="sm:max-w-md"
             />
             <Button type="submit" className="sm:mt-6" loading={create.isPending} disabled={!name.trim()} icon={<Plus className="h-4 w-4" />}>
-              إضافة التخصص
+              {tr('إضافة التخصص', 'Add Specialization')}
             </Button>
           </form>
         </CardContent>
@@ -113,9 +115,9 @@ export function ManageSpecializationsPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-lg font-black text-ink">
           <Sparkles className="h-5 w-5 text-primary-500" />
-          التخصصات المسجلة
+          {tr('التخصصات المسجلة', 'Registered Specializations')}
         </h2>
-        <SearchField value={query} onChange={setQuery} label="ابحث عن تخصص" placeholder="ابحث عن تخصص..." className="w-full sm:max-w-xs" />
+        <SearchField value={query} onChange={setQuery} label={tr('ابحث عن تخصص', 'Search specializations')} placeholder={tr('ابحث عن تخصص...', 'Search specialization...')} className="w-full sm:max-w-xs" />
       </div>
 
       {specsQuery.isPending ? (
@@ -127,8 +129,8 @@ export function ManageSpecializationsPage() {
       ) : items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/60 py-12 text-center">
           <SearchX className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
-          <p className="font-black text-ink">{query ? 'لا يوجد تخصص بهذا الاسم' : 'لا توجد تخصصات بعد'}</p>
-          <p className="mt-1 text-sm text-ink-muted">{query ? 'جرّب كلمة أخرى.' : 'أضف أول تخصص من النموذج أعلاه.'}</p>
+          <p className="font-black text-ink">{query ? tr('لا يوجد تخصص بهذا الاسم', 'No specialization matches your search') : tr('لا توجد تخصصات بعد', 'No specializations yet')}</p>
+          <p className="mt-1 text-sm text-ink-muted">{query ? tr('جرّب كلمة أخرى.', 'Try another keyword.') : tr('أضف أول تخصص من النموذج أعلاه.', 'Add your first specialization above.')}</p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -139,7 +141,7 @@ export function ManageSpecializationsPage() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black text-ink">{spec.name}</p>
-                <p className="mt-0.5 text-[11px] font-bold text-ink-muted">رقم {spec.id}</p>
+                <p className="mt-0.5 text-[11px] font-bold text-ink-muted">{tr(`رقم ${spec.id}`, `ID #${spec.id}`)}</p>
               </div>
             </div>
           ))}

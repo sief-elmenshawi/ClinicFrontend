@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { ArrowLeft, CalendarDays, Eye, EyeOff, Lock, Mail, ShieldCheck, TriangleAlert, User } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -11,29 +11,35 @@ import { getApiError } from '../api/client'
 import { AuthShell } from '../components/layout/AuthShell'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
+import { useLanguage } from '../hooks/useLanguage'
 import { useAuthStore } from '../stores/auth'
 
-const schema = z
-  .object({
-    fullName: z.string().trim().min(3, 'الاسم 3 أحرف على الأقل'),
-    email: z.string().trim().email('بريد إلكتروني غير صالح'),
-    password: z.string().min(6, 'كلمة المرور 6 أحرف على الأقل'),
-    confirmPassword: z.string(),
-    dateOfBirth: z.string().min(1, 'أدخل تاريخ الميلاد'),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: 'كلمتا المرور غير متطابقتين',
-    path: ['confirmPassword'],
-  })
-
-type FormValues = z.infer<typeof schema>
-
 export function RegisterPage() {
+  const { tr } = useLanguage()
   const navigate = useNavigate()
   const setTokens = useAuthStore((s) => s.setTokens)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const registeredEmailRef = useRef<string | null>(null)
+
+  const schema = useMemo(
+    () =>
+      z
+        .object({
+          fullName: z.string().trim().min(3, tr('الاسم 3 أحرف على الأقل', 'Full name must be at least 3 characters')),
+          email: z.string().trim().email(tr('بريد إلكتروني غير صالح', 'Invalid email address')),
+          password: z.string().min(6, tr('كلمة المرور 6 أحرف على الأقل', 'Password must be at least 6 characters')),
+          confirmPassword: z.string(),
+          dateOfBirth: z.string().min(1, tr('أدخل تاريخ الميلاد', 'Please enter your date of birth')),
+        })
+        .refine((data) => data.password === data.confirmPassword, {
+          message: tr('كلمتا المرور غير متطابقتين', 'Passwords do not match'),
+          path: ['confirmPassword'],
+        }),
+    [tr],
+  )
+
+  type FormValues = z.infer<typeof schema>
 
   const {
     register: registerField,
@@ -58,10 +64,13 @@ export function RegisterPage() {
     },
     onSuccess: () => navigate('/patient', { replace: true }),
     onError: (err) => {
-      const msg = getApiError(err, 'فشل إنشاء الحساب')
+      const msg = getApiError(err, tr('فشل إنشاء الحساب', 'Registration failed'))
       setError(
         registeredEmailRef.current
-          ? `تم إنشاء الحساب بالفعل، لكن تعذّر تسجيل الدخول تلقائيًا (${msg}). أعد المحاولة أو سجّل الدخول.`
+          ? tr(
+              `تم إنشاء الحساب بالفعل، لكن تعذّر تسجيل الدخول تلقائيًا (${msg}). أعد المحاولة أو سجّل الدخول.`,
+              `Your account was created, but automatic sign-in failed (${msg}). Try again or sign in manually.`,
+            )
           : msg,
       )
     },
@@ -69,13 +78,13 @@ export function RegisterPage() {
 
   return (
     <AuthShell
-      title="أنشئ حسابك"
-      subtitle="خطوة واحدة تفصلك عن حجز موعدك مع أفضل الأطباء."
+      title={tr('أنشئ حسابك', 'Create your account')}
+      subtitle={tr('خطوة واحدة تفصلك عن حجز موعدك مع أفضل الأطباء.', 'One step away from booking with top doctors.')}
       footer={
         <>
-          لديك حساب بالفعل؟{' '}
+          {tr('لديك حساب بالفعل؟', 'Already have an account?')}{' '}
           <Link to="/login" className="font-black text-primary-600 underline-offset-4 transition-colors hover:text-primary-700 hover:underline dark:text-primary-400">
-            سجّل الدخول
+            {tr('سجّل الدخول', 'Sign In')}
           </Link>
         </>
       }
@@ -92,35 +101,35 @@ export function RegisterPage() {
           </div>
         )}
 
-        <Input label="الاسم الكامل" icon={<User className="h-4 w-4" />} error={errors.fullName?.message} placeholder="محمد أحمد" {...registerField('fullName')} />
-        <Input label="البريد الإلكتروني" type="email" icon={<Mail className="h-4 w-4" />} error={errors.email?.message} placeholder="name@example.com" {...registerField('email')} />
-        <Input label="تاريخ الميلاد" type="date" max={format(new Date(), 'yyyy-MM-dd')} icon={<CalendarDays className="h-4 w-4" />} error={errors.dateOfBirth?.message} {...registerField('dateOfBirth')} />
+        <Input label={tr('الاسم الكامل', 'Full Name')} icon={<User className="h-4 w-4" />} error={errors.fullName?.message} placeholder={tr('محمد أحمد', 'John Doe')} {...registerField('fullName')} />
+        <Input label={tr('البريد الإلكتروني', 'Email Address')} type="email" icon={<Mail className="h-4 w-4" />} error={errors.email?.message} placeholder="name@example.com" {...registerField('email')} />
+        <Input label={tr('تاريخ الميلاد', 'Date of Birth')} type="date" max={format(new Date(), 'yyyy-MM-dd')} icon={<CalendarDays className="h-4 w-4" />} error={errors.dateOfBirth?.message} {...registerField('dateOfBirth')} />
         <Input
-          label="كلمة المرور"
+          label={tr('كلمة المرور', 'Password')}
           type={showPassword ? 'text' : 'password'}
           icon={
             <button
               type="button"
               onClick={() => setShowPassword((value) => !value)}
-              aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+              aria-label={showPassword ? tr('إخفاء كلمة المرور', 'Hide password') : tr('إظهار كلمة المرور', 'Show password')}
               className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg transition-colors hover:bg-surface-2 hover:text-primary-600"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           }
           error={errors.password?.message}
-          placeholder="6 أحرف على الأقل"
+          placeholder={tr('6 أحرف على الأقل', 'At least 6 characters')}
           {...registerField('password')}
         />
-        <Input label="تأكيد كلمة المرور" type="password" icon={<Lock className="h-4 w-4" />} error={errors.confirmPassword?.message} placeholder="أعد كتابة كلمة المرور" {...registerField('confirmPassword')} />
+        <Input label={tr('تأكيد كلمة المرور', 'Confirm Password')} type="password" icon={<Lock className="h-4 w-4" />} error={errors.confirmPassword?.message} placeholder={tr('أعد كتابة كلمة المرور', 'Re-enter your password')} {...registerField('confirmPassword')} />
 
         <div className="flex items-center gap-2 rounded-xl bg-success-50/70 px-3.5 py-2.5 text-xs font-bold text-success-700 dark:bg-success-500/10 dark:text-success-300">
-          <ShieldCheck className="h-4 w-4" />
-          بياناتك محفوظة ومحمية — لا نشاركها مع أي جهة.
+          <ShieldCheck className="h-4 w-4 shrink-0" />
+          {tr('بياناتك محفوظة ومحمية — لا نشاركها مع أي جهة.', 'Your data is safely stored and never shared.')}
         </div>
 
-        <Button type="submit" size="lg" className="w-full" loading={mutation.isPending} icon={<ArrowLeft className="h-4 w-4" />}>
-          إنشاء الحساب
+        <Button type="submit" size="lg" className="w-full" loading={mutation.isPending} icon={<ArrowLeft className="h-4 w-4 ltr:-scale-x-100" />}>
+          {tr('إنشاء الحساب', 'Create Account')}
         </Button>
       </form>
     </AuthShell>

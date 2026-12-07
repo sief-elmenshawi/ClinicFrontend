@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import { ar, enUS } from 'date-fns/locale'
 import {
   CalendarCheck2,
   CalendarClock,
@@ -32,20 +33,15 @@ import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { AppointmentStatus, type AppointmentDto, type PagedResult } from '../../types'
 import { useCurrentDoctor } from '../../hooks/useCurrentDoctor'
+import { useLanguage } from '../../hooks/useLanguage'
 import { useToday } from '../../hooks/useToday'
 import { cn } from '../../lib/utils'
 import { formatDateWithTime, formatTime } from '../../lib/date'
 
 type Filter = 'all' | 'active' | 'completed' | 'cancelled'
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'الكل' },
-  { value: 'active', label: 'نشطة' },
-  { value: 'completed', label: 'مكتملة' },
-  { value: 'cancelled', label: 'ملغية / غياب' },
-]
-
 export function DoctorSchedulePage() {
+  const { lang, tr } = useLanguage()
   const {
     data: doctor,
     isPending: loadingDoctor,
@@ -88,8 +84,8 @@ export function DoctorSchedulePage() {
 
   const complete = useMutation({
     mutationFn: ({ id, notes }: { id: number; notes: string }) => completeAppointment(id, notes),
-    onSuccess: () => { invalidate(); setNotesTarget(null); setNotes(''); toast('تم تأكيد الكشف وإتمام الحجز') },
-    onError: (error) => toast(getApiError(error, 'فشل إتمام الحجز'), 'error'),
+    onSuccess: () => { invalidate(); setNotesTarget(null); setNotes(''); toast(tr('تم تأكيد الكشف وإتمام الحجز', 'Consultation completed')) },
+    onError: (error) => toast(getApiError(error, tr('فشل إتمام الحجز', 'Failed to complete appointment')), 'error'),
   })
 
   const confirm = useMutation({
@@ -108,21 +104,28 @@ export function DoctorSchedulePage() {
       }
       return { key, previous }
     },
-    onSuccess: () => { toast('تم تأكيد الموعد وإشعار المريض') },
+    onSuccess: () => { toast(tr('تم تأكيد الموعد وإشعار المريض', 'Appointment confirmed and patient notified')) },
     onError: (error, _id, context) => {
       if (context?.previous) {
         queryClient.setQueryData(context.key, context.previous)
       }
-      toast(getApiError(error, 'فشل تأكيد الموعد'), 'error')
+      toast(getApiError(error, tr('فشل تأكيد الموعد', 'Failed to confirm appointment')), 'error')
     },
     onSettled: () => { invalidate() },
   })
 
   const noShow = useMutation({
     mutationFn: markAppointmentNoShow,
-    onSuccess: () => { invalidate(); setNoShowTarget(null); toast('تم تسجيل عدم حضور المريض') },
-    onError: (error) => toast(getApiError(error, 'فشل تسجيل الغياب'), 'error'),
+    onSuccess: () => { invalidate(); setNoShowTarget(null); toast(tr('تم تسجيل عدم حضور المريض', 'Marked as no-show')) },
+    onError: (error) => toast(getApiError(error, tr('فشل تسجيل الغياب', 'Failed to mark no-show')), 'error'),
   })
+
+  const filters: { value: Filter; label: string }[] = [
+    { value: 'all', label: tr('الكل', 'All') },
+    { value: 'active', label: tr('نشطة', 'Active') },
+    { value: 'completed', label: tr('مكتملة', 'Completed') },
+    { value: 'cancelled', label: tr('ملغية / غياب', 'Cancelled / No-Show') },
+  ]
 
   const items = appointmentsQuery.data?.items ?? []
   const activeCount = items.filter((a) => a.status === AppointmentStatus.Pending || a.status === AppointmentStatus.Confirmed).length
@@ -153,7 +156,7 @@ export function DoctorSchedulePage() {
       <ErrorState
         error={doctorError}
         onRetry={() => void refetchDoctor()}
-        fallback="تعذّر تحميل بيانات الطبيب"
+        fallback={tr('تعذّر تحميل بيانات الطبيب', 'Failed to load doctor profile')}
       />
     )
   }
@@ -162,8 +165,8 @@ export function DoctorSchedulePage() {
     return (
       <EmptyState
         icon={Stethoscope}
-        title="لا يوجد بروفايل طبيب مرتبط بهذا الحساب"
-        description="تواصل مع مدير النظام لربط حسابك ببيانات الطبيب."
+        title={tr('لا يوجد بروفايل طبيب مرتبط بهذا الحساب', 'No doctor profile linked to this account')}
+        description={tr('تواصل مع مدير النظام لربط حسابك ببيانات الطبيب.', 'Contact an administrator to link your account.')}
       />
     )
   }
@@ -182,14 +185,14 @@ export function DoctorSchedulePage() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
-        eyebrow="مساحة الطبيب"
-        title="جدول الحجوزات"
-        description={`مرحبًا د. ${doctor.fullName} — تابع مواعيد هذا اليوم وأدرها بسهولة.`}
+        eyebrow={tr('مساحة الطبيب', 'Doctor Portal')}
+        title={tr('جدول الحجوزات', 'Schedule')}
+        description={tr(`مرحبًا د. ${doctor.fullName} — تابع مواعيد هذا اليوم وأدرها بسهولة.`, `Welcome Dr. ${doctor.fullName} — manage today's appointments effortlessly.`)}
         icon={<CalendarCheck2 className="h-6 w-6" />}
         actions={
           <span className="inline-flex items-center gap-2 rounded-full bg-primary-50 px-4 py-2 text-sm font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
             <Clock3 className="h-4 w-4" />
-            {activeCount} موعد نشط
+            {activeCount} {tr('موعد نشط', 'active')}
           </span>
         }
       />
@@ -197,13 +200,13 @@ export function DoctorSchedulePage() {
       <DateStrip days={dates} selected={selectedDate} onChange={(date) => { setSelectedDate(date); setPageNumber(1) }} />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="حجوزات اليوم" value={items.length} hint={format(new Date(selectedDate + 'T00:00:00'), 'EEEE d/M')} icon={CalendarClock} tone="primary" />
-        <StatCard label="مواعيد نشطة" value={activeCount} hint="معلقة ومؤكدة" icon={Clock3} tone="amber" />
-        <StatCard label="كشوفات مكتملة" value={completedCount} hint="تم إتمامها اليوم" icon={ClipboardCheck} tone="emerald" />
+        <StatCard label={tr('حجوزات اليوم', "Day's Bookings")} value={items.length} hint={format(new Date(selectedDate + 'T00:00:00'), lang === 'ar' ? 'EEEE d/M' : 'EEE, MMM d', { locale: lang === 'ar' ? ar : enUS })} icon={CalendarClock} tone="primary" />
+        <StatCard label={tr('مواعيد نشطة', 'Active')} value={activeCount} hint={tr('معلقة ومؤكدة', 'Pending & confirmed')} icon={Clock3} tone="amber" />
+        <StatCard label={tr('كشوفات مكتملة', 'Completed')} value={completedCount} hint={tr('تم إتمامها اليوم', 'Completed on this day')} icon={ClipboardCheck} tone="emerald" />
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {FILTERS.map((item) => (
+        {filters.map((item) => (
           <button
             key={item.value}
             type="button"
@@ -225,8 +228,8 @@ export function DoctorSchedulePage() {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title={items.length === 0 ? 'لا توجد حجوزات في هذا اليوم' : 'لا توجد مواعيد في هذا التصنيف'}
-          description={items.length === 0 ? 'اختر يومًا آخر أو انتظر حجوزات جديدة.' : 'جرّب تصنيفًا آخر.'}
+          title={items.length === 0 ? tr('لا توجد حجوزات في هذا اليوم', 'No bookings for this day') : tr('لا توجد مواعيد في هذا التصنيف', 'No bookings in this filter')}
+          description={items.length === 0 ? tr('اختر يومًا آخر أو انتظر حجوزات جديدة.', 'Select another day or wait for new bookings.') : tr('جرّب تصنيفًا آخر.', 'Try a different filter.')}
         />
       ) : (
         <div className="space-y-3">
@@ -245,7 +248,7 @@ export function DoctorSchedulePage() {
                     <p className="truncate font-black text-ink">{appointment.patientName}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-ink-muted">
                       <UserRound className="h-3.5 w-3.5" />
-                      مريض · حجز رقم {appointment.id}
+                      {tr(`مريض · حجز رقم ${appointment.id}`, `Patient · Booking #${appointment.id}`)}
                     </p>
                     {appointment.notes && (
                       <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-ink-soft">{appointment.notes}</p>
@@ -264,7 +267,7 @@ export function DoctorSchedulePage() {
                             onClick={() => confirm.mutate(appointment.id)}
                             icon={<CheckCircle2 className="h-4 w-4" />}
                           >
-                            تأكيد
+                            {tr('تأكيد', 'Confirm')}
                           </Button>
                         )}
                         <Button
@@ -273,7 +276,7 @@ export function DoctorSchedulePage() {
                           onClick={() => { setNotesTarget(appointment); setNotes('') }}
                           icon={<ClipboardCheck className="h-4 w-4" />}
                         >
-                          تم الكشف
+                          {tr('تم الكشف', 'Complete')}
                         </Button>
                         <Button
                           size="sm"
@@ -283,7 +286,7 @@ export function DoctorSchedulePage() {
                           onClick={() => setNoShowTarget(appointment)}
                           icon={<CircleSlash2 className="h-4 w-4" />}
                         >
-                          لم يحضر
+                          {tr('لم يحضر', 'No Show')}
                         </Button>
                       </>
                     )}
@@ -308,43 +311,45 @@ export function DoctorSchedulePage() {
       <Modal
         open={!!noShowTarget}
         onClose={() => setNoShowTarget(null)}
-        title="تأكيد عدم الحضور"
-        description="هذا الإجراء يُنهي الحجز ولا يمكن التراجع عنه"
+        title={tr('تأكيد عدم الحضور', 'Confirm No-Show')}
+        description={tr('هذا الإجراء يُنهي الحجز ولا يمكن التراجع عنه', 'This action closes the booking and cannot be undone')}
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setNoShowTarget(null)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setNoShowTarget(null)}>{tr('إلغاء', 'Cancel')}</Button>
             <Button
               variant="danger"
               loading={noShow.isPending}
               onClick={() => noShowTarget && noShow.mutate(noShowTarget.id)}
               icon={<CircleSlash2 className="h-4 w-4" />}
             >
-              تأكيد عدم الحضور
+              {tr('تأكيد عدم الحضور', 'Confirm No-Show')}
             </Button>
           </>
         }
       >
         <p className="text-sm leading-relaxed text-ink-soft">
-          هل تريد تسجيل عدم حضور المريض <span className="font-black text-ink">{noShowTarget?.patientName}</span> لموعده؟
+          {tr('هل تريد تسجيل عدم حضور المريض', 'Mark patient')}{' '}
+          <span className="font-black text-ink">{noShowTarget?.patientName}</span>{' '}
+          {tr('لموعده؟', 'as no-show?')}
         </p>
       </Modal>
 
       <Modal
         open={!!notesTarget}
         onClose={() => setNotesTarget(null)}
-        title="تأكيد إتمام الكشف"
-        description="أضف ملاحظات الكشف للمريض (مطلوبة)"
+        title={tr('تأكيد إتمام الكشف', 'Complete Consultation')}
+        description={tr('أضف ملاحظات الكشف للمريض (مطلوبة)', 'Add visit notes for the patient (required)')}
         footer={
           <>
-            <Button variant="outline" onClick={() => setNotesTarget(null)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setNotesTarget(null)}>{tr('إلغاء', 'Cancel')}</Button>
             <Button
               loading={complete.isPending}
               disabled={!notes.trim()}
               onClick={() => notesTarget && complete.mutate({ id: notesTarget.id, notes: notes.trim() })}
               icon={<CheckCircle2 className="h-4 w-4" />}
             >
-              حفظ وإتمام
+              {tr('حفظ وإتمام', 'Save & Complete')}
             </Button>
           </>
         }
@@ -353,18 +358,18 @@ export function DoctorSchedulePage() {
           <div className="rounded-2xl bg-surface-2 p-4 text-sm">
             <p className="font-black text-ink">{notesTarget?.patientName}</p>
             <p className="mt-0.5 text-xs font-bold text-ink-muted">
-              {notesTarget && formatDateWithTime(notesTarget.appointmentDateTime)}
+              {notesTarget && formatDateWithTime(notesTarget.appointmentDateTime, lang)}
             </p>
           </div>
           <label className="block space-y-1.5">
-            <span className="block text-xs font-black text-ink-soft">ملاحظات الكشف</span>
+            <span className="block text-xs font-black text-ink-soft">{tr('ملاحظات الكشف', 'Visit Notes')}</span>
             <textarea
               value={notes}
               maxLength={500}
               rows={4}
               autoFocus
               onChange={(event) => setNotes(event.target.value)}
-              placeholder="اكتب ملاحظاتك للمريض..."
+              placeholder={tr('اكتب ملاحظاتك للمريض...', 'Write your notes for the patient...')}
               className="w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink shadow-sm outline-none transition-all placeholder:text-ink-muted focus:border-primary-400 focus:ring-4 focus:ring-primary-500/12"
             />
             <span className="block text-end text-[11px] font-bold text-ink-muted">{notes.length}/500</span>

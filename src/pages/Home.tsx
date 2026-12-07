@@ -17,6 +17,7 @@ import {
   Stethoscope,
   Users,
 } from 'lucide-react'
+import { useState } from 'react'
 import { getClinics } from '../api/clinics'
 import { getAllSpecializations } from '../api/specializations'
 import { Button } from '../components/ui/button'
@@ -24,8 +25,8 @@ import { ErrorState } from '../components/ui/States'
 import { SectionHeading } from '../components/ui/PageHeader'
 import { SearchField } from '../components/ui/SearchField'
 import { Skeleton } from '../components/ui/spinner'
+import { useLanguage } from '../hooks/useLanguage'
 import { useAuthStore } from '../stores/auth'
-import { useState } from 'react'
 
 const SPEC_ICONS = [Stethoscope, HeartPulse, ShieldCheck, Users, CalendarCheck2, Clock3, Star, BadgeCheck]
 const SPEC_GRADIENTS = [
@@ -39,20 +40,8 @@ const SPEC_GRADIENTS = [
   'from-fuchsia-500 to-purple-600',
 ]
 
-const FEATURES = [
-  { icon: Stethoscope, title: 'أطباء متخصصون', text: 'اختر من مجموعة واسعة من التخصصات', tone: 'text-primary-600' },
-  { icon: Clock3, title: 'حجز سريع', text: 'مواعيد واضحة ومتاحة في دقائق', tone: 'text-emerald-600' },
-  { icon: ShieldCheck, title: 'آمن وموثوق', text: 'جلسات محمية وتحديث تلقائي للدخول', tone: 'text-violet-600' },
-  { icon: Star, title: 'تقييمات حقيقية', text: 'تجارب المرضى تساعدك على الاختيار', tone: 'text-amber-600' },
-]
-
-const STEPS = [
-  { icon: Search, title: 'اختر التخصص', text: 'تصفّح التخصصات واختر ما يناسب حالتك' },
-  { icon: CalendarCheck2, title: 'حدد الموعد', text: 'اختر الطبيب والوقت المتاح المناسب لك' },
-  { icon: BadgeCheck, title: 'انتهى الأمر', text: 'يصلك تأكيد الحجز وتابع موعدك من لوحتك' },
-]
-
 export function HomePage() {
+  const { lang, tr } = useLanguage()
   const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const [query, setQuery] = useState('')
@@ -68,6 +57,21 @@ export function HomePage() {
 
   const dashboardPath = user?.role === 'Admin' ? '/admin' : user?.role === 'Doctor' ? '/doctor' : '/patient'
 
+  const features = [
+    { icon: Stethoscope, title: tr('أطباء متخصصون', 'Specialist Doctors'), text: tr('اختر من مجموعة واسعة من التخصصات', 'Choose from a wide range of specializations'), tone: 'text-primary-600' },
+    { icon: Clock3, title: tr('حجز سريع', 'Fast Booking'), text: tr('مواعيد واضحة ومتاحة في دقائق', 'Clear available slots in just minutes'), tone: 'text-emerald-600' },
+    { icon: ShieldCheck, title: tr('آمن وموثوق', 'Safe & Reliable'), text: tr('جلسات محمية وتحديث تلقائي للدخول', 'Protected sessions with automatic refresh'), tone: 'text-violet-600' },
+    { icon: Star, title: tr('تقييمات حقيقية', 'Verified Reviews'), text: tr('تجارب المرضى تساعدك على الاختيار', 'Patient feedback helps you decide'), tone: 'text-amber-600' },
+  ]
+
+  const steps = [
+    { icon: Search, title: tr('اختر التخصص', 'Pick a Specialization'), text: tr('تصفّح التخصصات واختر ما يناسب حالتك', 'Browse medical specializations suited to your needs') },
+    { icon: CalendarCheck2, title: tr('حدد الموعد', 'Select a Time Slot'), text: tr('اختر الطبيب والوقت المتاح المناسب لك', 'Choose your doctor and available appointment time') },
+    { icon: BadgeCheck, title: tr('انتهى الأمر', 'All Set'), text: tr('يصلك تأكيد الحجز وتابع موعدك من لوحتك', 'Get confirmation and track your visit from your portal') },
+  ]
+
+  const previewSlots = lang === 'ar' ? ['٠٩:٠٠', '١٠:٣٠', '١١:٠٠'] : ['09:00', '10:30', '11:00']
+
   return (
     <div className="space-y-16 lg:space-y-20">
       {/* Hero */}
@@ -81,50 +85,53 @@ export function HomePage() {
           <div className="animate-fade-in-up">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-1.5 text-xs font-bold backdrop-blur ring-1 ring-white/15">
               <Sparkles className="h-3.5 w-3.5" />
-              منصة حجز مواعيد العيادات
+              {tr('منصة حجز مواعيد العيادات', 'Clinic Appointment Platform')}
             </span>
 
             <h1 className="mt-6 text-[2rem] font-black leading-[1.4] sm:text-4xl lg:text-[2.85rem]">
-              صحتك مهمة،
+              {tr('صحتك مهمة،', 'Your health matters,')}
               <br />
-              واحجز موعدك مع
+              {tr('واحجز موعدك مع', 'book your visit with')}
               <span className="relative mx-2 inline-block text-teal-200">
-                أفضل الأطباء
+                {tr('أفضل الأطباء', 'top doctors')}
                 <svg className="absolute -bottom-2 w-full text-teal-300/60" height="8" viewBox="0 0 200 8" fill="none" preserveAspectRatio="none" aria-hidden="true">
                   <path d="M2 6C50 1 150 1 198 6" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
                 </svg>
               </span>
-              في دقيقة.
+              {tr('في دقيقة.', 'in a minute.')}
             </h1>
 
             <p className="mt-5 max-w-lg text-sm leading-relaxed text-white/75 sm:text-base">
-              تصفّح التخصصات، اختر طبيبك، وحدّد الوقت الذي يناسبك — تجربة كاملة بضغطة زر ومن أي جهاز.
+              {tr(
+                'تصفّح التخصصات، اختر طبيبك، وحدّد الوقت الذي يناسبك — تجربة كاملة بضغطة زر ومن أي جهاز.',
+                'Browse specializations, pick your doctor, and choose a time that works for you — seamless booking from any device.',
+              )}
             </p>
 
             <div className="mt-7 flex flex-wrap gap-3">
               {!user ? (
                 <>
                   <Button size="lg" onClick={() => navigate('/register')} className="border-0 bg-white text-primary-800 hover:bg-white/90">
-                    أنشئ حسابك مجانًا
-                    <ArrowLeft className="h-4 w-4" />
+                    {tr('أنشئ حسابك مجانًا', 'Create Free Account')}
+                    <ArrowLeft className="h-4 w-4 ltr:-scale-x-100" />
                   </Button>
                   <Button size="lg" variant="outline" onClick={() => navigate('/login')} className="border-white/30 bg-white/5 text-white hover:bg-white/15">
-                    تسجيل الدخول
+                    {tr('تسجيل الدخول', 'Sign In')}
                   </Button>
                 </>
               ) : (
                 <Button size="lg" onClick={() => navigate(dashboardPath)} className="border-0 bg-white text-primary-800 hover:bg-white/90">
-                  اذهب إلى لوحتي
-                  <ArrowLeft className="h-4 w-4" />
+                  {tr('اذهب إلى لوحتي', 'Go to Dashboard')}
+                  <ArrowLeft className="h-4 w-4 ltr:-scale-x-100" />
                 </Button>
               )}
             </div>
 
             <div className="mt-9 grid max-w-lg grid-cols-3 gap-2.5 sm:gap-3">
               {[
-                { value: specsQuery.isPending ? '—' : `${specializations.length}+`, label: 'تخصص طبي' },
-                { value: clinicsQuery.isPending || clinicsQuery.isError ? '—' : `${clinicsQuery.data?.length ?? 0}`, label: 'عيادة مسجّلة' },
-                { value: '24/7', label: 'حجز أونلاين' },
+                { value: specsQuery.isPending ? '—' : `${specializations.length}+`, label: tr('تخصص طبي', 'Specializations') },
+                { value: clinicsQuery.isPending || clinicsQuery.isError ? '—' : `${clinicsQuery.data?.length ?? 0}`, label: tr('عيادة مسجّلة', 'Registered Clinics') },
+                { value: '24/7', label: tr('حجز أونلاين', 'Online Booking') },
               ].map((stat) => (
                 <div key={stat.label} className="rounded-2xl bg-white/10 px-3 py-3 text-center backdrop-blur-sm ring-1 ring-white/10">
                   <p className="text-lg font-black sm:text-xl">{stat.value}</p>
@@ -141,11 +148,11 @@ export function HomePage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-black">
                   <CalendarCheck2 className="h-4 w-4 text-teal-200" />
-                  حجز سريع
+                  {tr('حجز سريع', 'Quick Booking')}
                 </div>
                 <span className="flex items-center gap-1.5 rounded-full bg-success-400/20 px-2.5 py-1 text-[10px] font-bold text-emerald-100">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse-soft" />
-                  متاح الآن
+                  {tr('متاح الآن', 'Available Now')}
                 </span>
               </div>
 
@@ -154,21 +161,21 @@ export function HomePage() {
                   <Stethoscope className="h-6 w-6" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-black">اختر الطبيب المناسب</p>
-                  <p className="mt-0.5 text-xs text-white/65">تخصصات متعددة في مكان واحد</p>
+                  <p className="truncate text-sm font-black">{tr('اختر الطبيب المناسب', 'Choose the right doctor')}</p>
+                  <p className="mt-0.5 text-xs text-white/65">{tr('تخصصات متعددة في مكان واحد', 'Multiple specialties in one place')}</p>
                 </div>
               </div>
 
-              <p className="mt-5 mb-2 text-[11px] font-bold text-white/65">مواعيد متاحة اليوم</p>
+              <p className="mt-5 mb-2 text-[11px] font-bold text-white/65">{tr('مواعيد متاحة اليوم', 'Available slots today')}</p>
               <div className="grid grid-cols-3 gap-2">
-                {['٠٩:٠٠', '١٠:٣٠', '١١:٠٠'].map((time) => (
+                {previewSlots.map((time) => (
                   <span key={time} className="rounded-xl bg-white/15 py-2.5 text-center text-xs font-bold ring-1 ring-white/10">{time}</span>
                 ))}
               </div>
 
               <div className="mt-5 flex items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-3 text-xs font-bold">
                 <CheckCircle2 className="h-4 w-4 text-emerald-300" />
-                تأكيد فوري ومتابعة من لوحتك
+                {tr('تأكيد فوري ومتابعة من لوحتك', 'Instant confirmation & tracking')}
               </div>
             </div>
 
@@ -177,8 +184,8 @@ export function HomePage() {
                 <Star className="h-4 w-4 fill-warning-500" />
               </span>
               <div>
-                <p className="text-xs font-black">تقييمات المرضى</p>
-                <p className="text-[10px] text-ink-muted">آراء تساعدك تختار</p>
+                <p className="text-xs font-black">{tr('تقييمات المرضى', 'Patient Ratings')}</p>
+                <p className="text-[10px] text-ink-muted">{tr('آراء تساعدك تختار', 'Reviews to guide you')}</p>
               </div>
             </div>
 
@@ -187,8 +194,8 @@ export function HomePage() {
                 <MapPin className="h-4 w-4" />
               </span>
               <div>
-                <p className="text-xs font-black">عياداتك القريبة</p>
-                <p className="text-[10px] text-ink-muted">اختر ما يناسبك</p>
+                <p className="text-xs font-black">{tr('عياداتك القريبة', 'Nearby Clinics')}</p>
+                <p className="text-[10px] text-ink-muted">{tr('اختر ما يناسبك', 'Pick what fits best')}</p>
               </div>
             </div>
           </div>
@@ -197,9 +204,9 @@ export function HomePage() {
 
       {/* Why us */}
       <section>
-        <SectionHeading title="ليش تختار عيادة؟" description="كل اللي تحتاجه لتجربة حجز مريحة في مكان واحد" />
+        <SectionHeading title={tr('ليش تختار عيادة؟', 'Why choose Clinic?')} description={tr('كل اللي تحتاجه لتجربة حجز مريحة في مكان واحد', 'Everything you need for a smooth booking experience')} />
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-          {FEATURES.map((feature) => (
+          {features.map((feature) => (
             <div key={feature.title} className="group rounded-3xl border border-line-soft bg-surface p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary-200 hover:shadow-lg hover:shadow-primary-500/10">
               <span className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-surface-2 transition-transform duration-300 group-hover:scale-110 ${feature.tone}`}>
                 <feature.icon className="h-5 w-5" />
@@ -213,9 +220,9 @@ export function HomePage() {
 
       {/* How it works */}
       <section id="how-it-works" className="scroll-mt-24">
-        <SectionHeading title="ثلاث خطوات وبس" description="من البحث حتى تأكيد موعدك" />
+        <SectionHeading title={tr('ثلاث خطوات وبس', 'Just three steps')} description={tr('من البحث حتى تأكيد موعدك', 'From search to confirmation')} />
         <div className="grid gap-4 md:grid-cols-3">
-          {STEPS.map((step, index) => (
+          {steps.map((step, index) => (
             <div key={step.title} className="relative overflow-hidden rounded-3xl border border-line-soft bg-surface p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
               <span className="absolute -top-6 -end-4 text-7xl font-black text-primary-500/5 dark:text-primary-400/10">0{index + 1}</span>
               <span className="relative flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
@@ -231,11 +238,11 @@ export function HomePage() {
       {/* Specializations */}
       <section id="specializations" className="scroll-mt-24">
         <SectionHeading
-          title="التخصصات المتاحة"
-          description="اختر التخصص المناسب لحالتك وابدأ من هناك"
+          title={tr('التخصصات المتاحة', 'Available Specializations')}
+          description={tr('اختر التخصص المناسب لحالتك وابدأ من هناك', 'Pick the right specialization for your needs')}
           action={
             <span className="rounded-full bg-primary-50 px-3.5 py-1.5 text-xs font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
-              {specializations.length} تخصص
+              {specializations.length} {tr('تخصص', 'specialties')}
             </span>
           }
         />
@@ -243,8 +250,8 @@ export function HomePage() {
         <SearchField
           value={query}
           onChange={setQuery}
-          label="ابحث عن تخصص"
-          placeholder="ابحث عن تخصص... (مثال: قلب، عظام)"
+          label={tr('ابحث عن تخصص', 'Search specializations')}
+          placeholder={tr('ابحث عن تخصص... (مثال: قلب، عظام)', 'Search specialization... (e.g. Cardiology)')}
           className="mb-5 max-w-sm"
         />
 
@@ -262,8 +269,8 @@ export function HomePage() {
         ) : filtered.length === 0 ? (
           <div className="rounded-3xl border border-dashed border-line bg-surface/60 p-12 text-center">
             <MousePointerClick className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
-            <p className="font-black text-ink">{query ? 'لا يوجد تخصص بهذا الاسم' : 'لا توجد تخصصات متاحة حاليًا'}</p>
-            <p className="mt-1 text-sm text-ink-muted">{query ? 'جرّب كلمة بحث أخرى.' : 'يُرجى المحاولة لاحقًا.'}</p>
+            <p className="font-black text-ink">{query ? tr('لا يوجد تخصص بهذا الاسم', 'No matching specialization') : tr('لا توجد تخصصات متاحة حاليًا', 'No specializations available')}</p>
+            <p className="mt-1 text-sm text-ink-muted">{query ? tr('جرّب كلمة بحث أخرى.', 'Try another search term.') : tr('يُرجى المحاولة لاحقًا.', 'Please check back later.')}</p>
           </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -281,10 +288,10 @@ export function HomePage() {
                       <p className="truncate text-[15px] font-black text-ink transition-colors group-hover:text-primary-700 dark:group-hover:text-primary-300">{spec.name}</p>
                       <p className="mt-0.5 flex items-center gap-1 text-[11px] font-bold text-ink-muted">
                         <Users className="h-3 w-3" />
-                        استعرض أطباء التخصص
+                        {tr('استعرض أطباء التخصص', 'Browse doctors')}
                       </p>
                     </div>
-                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-ink-muted transition-all duration-300 group-hover:-translate-x-1 group-hover:-translate-y-1 group-hover:text-primary-600" />
+                    <ArrowUpLeft className="h-4 w-4 shrink-0 text-ink-muted transition-all duration-300 rtl:group-hover:-translate-x-1 ltr:group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-primary-600 ltr:-scale-x-100" />
                   </div>
                 </Link>
               )
@@ -301,16 +308,15 @@ export function HomePage() {
             <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/25">
               <HeartPulse className="h-7 w-7" />
             </span>
-            <h2 className="text-2xl font-black text-ink">جاهز تبدأ؟</h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">أنشئ حسابك كمريض وابدأ بحجز موعدك خلال دقائق.</p>
+            <h2 className="text-2xl font-black text-ink">{tr('جاهز تبدأ؟', 'Ready to get started?')}</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">{tr('أنشئ حسابك كمريض وابدأ بحجز موعدك خلال دقائق.', 'Create a patient account and book your appointment in minutes.')}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
-              <Button size="lg" onClick={() => navigate('/register')}>إنشاء حساب مجاني</Button>
-              <Button size="lg" variant="outline" onClick={() => navigate('/login')}>تسجيل الدخول</Button>
+              <Button size="lg" onClick={() => navigate('/register')}>{tr('إنشاء حساب مجاني', 'Create Free Account')}</Button>
+              <Button size="lg" variant="outline" onClick={() => navigate('/login')}>{tr('تسجيل الدخول', 'Sign In')}</Button>
             </div>
           </div>
         </section>
       )}
-
     </div>
   )
 }

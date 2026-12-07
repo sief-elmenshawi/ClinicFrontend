@@ -1,7 +1,8 @@
 import type { HTMLAttributes } from 'react'
+import { useLanguage } from '../../hooks/useLanguage'
 import { cn } from '../../lib/utils'
 import { AppointmentStatus, type AppointmentStatusValue } from '../../types'
-import { STATUS_LABELS } from '../../lib/status'
+import { getStatusLabel } from '../../lib/status'
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: 'neutral' | 'success' | 'warning' | 'danger' | 'primary'
@@ -41,6 +42,7 @@ export function Badge({ className, variant = 'neutral', dot = false, ...props }:
 }
 
 export function StatusBadge({ status }: { status: AppointmentStatusValue }) {
+  const { lang } = useLanguage()
   const variant: BadgeProps['variant'] =
     status === AppointmentStatus.Pending
       ? 'warning'
@@ -51,7 +53,7 @@ export function StatusBadge({ status }: { status: AppointmentStatusValue }) {
           : 'danger'
   return (
     <Badge variant={variant} dot>
-      {STATUS_LABELS[status] ?? 'غير معروف'}
+      {getStatusLabel(status, lang)}
     </Badge>
   )
 }

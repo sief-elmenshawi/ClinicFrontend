@@ -34,17 +34,8 @@ import { ErrorState, EmptyState } from '../../components/ui/States'
 import { SearchField } from '../../components/ui/SearchField'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
+import { useLanguage } from '../../hooks/useLanguage'
 import { cn } from '../../lib/utils'
-
-const DAY_OPTIONS = [
-  { value: 0, label: 'الأحد' },
-  { value: 1, label: 'الاثنين' },
-  { value: 2, label: 'الثلاثاء' },
-  { value: 3, label: 'الأربعاء' },
-  { value: 4, label: 'الخميس' },
-  { value: 5, label: 'الجمعة' },
-  { value: 6, label: 'السبت' },
-]
 
 const INPUT_CLASS =
   'h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm font-medium text-ink shadow-sm outline-none transition-all placeholder:font-normal placeholder:text-ink-muted hover:border-primary-300 focus:border-primary-400 focus:ring-4 focus:ring-primary-500/12'
@@ -67,8 +58,19 @@ const EMPTY_DOCTOR_FORM = {
 }
 
 export function ManageDoctorsPage() {
+  const { tr } = useLanguage()
   const queryClient = useQueryClient()
   const { toast } = useToast()
+
+  const dayOptions = [
+    { value: 0, label: tr('الأحد', 'Sun') },
+    { value: 1, label: tr('الاثنين', 'Mon') },
+    { value: 2, label: tr('الثلاثاء', 'Tue') },
+    { value: 3, label: tr('الأربعاء', 'Wed') },
+    { value: 4, label: tr('الخميس', 'Thu') },
+    { value: 5, label: tr('الجمعة', 'Fri') },
+    { value: 6, label: tr('السبت', 'Sat') },
+  ]
 
   const [pageNumber, setPageNumber] = useState(1)
   const specsQuery = useQuery({ queryKey: ['specializations', 'all'], queryFn: getAllSpecializations })
@@ -112,9 +114,9 @@ export function ManageDoctorsPage() {
     onSuccess: () => {
       invalidateDoctors()
       closeCreateModal()
-      toast('تمت إضافة الطبيب بنجاح')
+      toast(tr('تمت إضافة الطبيب بنجاح', 'Doctor added successfully'))
     },
-    onError: (error) => setCreateError(getApiError(error, 'فشل إضافة الطبيب')),
+    onError: (error) => setCreateError(getApiError(error, tr('فشل إضافة الطبيب', 'Failed to add doctor'))),
   })
 
   const deleteMutation = useMutation({
@@ -122,18 +124,18 @@ export function ManageDoctorsPage() {
     onSuccess: () => {
       invalidateDoctors()
       setDeleteTarget(null)
-      toast('تم حذف الطبيب')
+      toast(tr('تم حذف الطبيب', 'Doctor removed'))
     },
-    onError: (error) => toast(getApiError(error, 'فشل حذف الطبيب'), 'error'),
+    onError: (error) => toast(getApiError(error, tr('فشل حذف الطبيب', 'Failed to remove doctor')), 'error'),
   })
 
   const workingHourMutation = useMutation({
     mutationFn: addWorkingHour,
     onSuccess: () => {
       invalidateDoctors()
-      toast('تمت إضافة ساعات العمل')
+      toast(tr('تمت إضافة ساعات العمل', 'Working hours saved'))
     },
-    onError: (error) => toast(getApiError(error, 'فشل إضافة ساعات العمل'), 'error'),
+    onError: (error) => toast(getApiError(error, tr('فشل إضافة ساعات العمل', 'Failed to save working hours')), 'error'),
   })
 
   const unavailMutation = useMutation({
@@ -141,9 +143,9 @@ export function ManageDoctorsPage() {
     onSuccess: () => {
       invalidateDoctors()
       setUnavailForm({ date: '', reason: '' })
-      toast('تم تسجيل الإجازة')
+      toast(tr('تم تسجيل الإجازة', 'Leave recorded'))
     },
-    onError: (error) => toast(getApiError(error, 'فشل تسجيل الإجازة'), 'error'),
+    onError: (error) => toast(getApiError(error, tr('فشل تسجيل الإجازة', 'Failed to record leave')), 'error'),
   })
 
   const specializations = specsQuery.data ?? []
@@ -167,13 +169,13 @@ export function ManageDoctorsPage() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
-        eyebrow="إدارة النظام"
-        title="إدارة الأطباء"
-        description="أضف أطباء جدد واضبط ساعات العمل والإجازات لكل طبيب."
+        eyebrow={tr('إدارة النظام', 'Administration')}
+        title={tr('إدارة الأطباء', 'Manage Doctors')}
+        description={tr('أضف أطباء جدد واضبط ساعات العمل والإجازات لكل طبيب.', 'Add doctors and configure working hours and time off.')}
         icon={<UserRoundPlus className="h-6 w-6" />}
         actions={
           <Button onClick={openCreateModal} icon={<Plus className="h-4 w-4" />}>
-            إضافة طبيب
+            {tr('إضافة طبيب', 'Add Doctor')}
           </Button>
         }
       />
@@ -187,12 +189,12 @@ export function ManageDoctorsPage() {
       ) : (
         <>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <SearchField value={query} onChange={setQuery} label="ابحث عن طبيب" placeholder="ابحث باسم الطبيب أو التخصص..." className="flex-1" />
+            <SearchField value={query} onChange={setQuery} label={tr('ابحث عن طبيب', 'Search doctors')} placeholder={tr('ابحث باسم الطبيب أو التخصص...', 'Search by name or specialization...')} className="flex-1" />
             <label className="flex items-center gap-2 text-sm font-bold text-ink-soft">
               <Filter className="h-4 w-4 text-primary-500" />
-              <span className="sr-only">تصفية حسب التخصص</span>
+              <span className="sr-only">{tr('تصفية حسب التخصص', 'Filter by specialization')}</span>
               <select value={specFilter} onChange={(event) => setSpecFilter(event.target.value)} className={cn(INPUT_CLASS, 'sm:w-56')}>
-                <option value="all">كل التخصصات</option>
+                <option value="all">{tr('كل التخصصات', 'All specializations')}</option>
                 {specializations.map((spec) => <option key={spec.id} value={spec.name}>{spec.name}</option>)}
               </select>
             </label>
@@ -200,17 +202,17 @@ export function ManageDoctorsPage() {
 
           <div className="flex items-center gap-2 text-sm font-bold text-ink-muted">
             <Users className="h-4 w-4 text-primary-500" />
-            {doctors.length} من {allDoctors.length} طبيب
+            {tr(`${doctors.length} من ${allDoctors.length} طبيب`, `${doctors.length} of ${allDoctors.length} doctors`)}
           </div>
 
           {doctors.length === 0 ? (
             allDoctors.length === 0 ? (
-              <EmptyState icon={UserRoundPlus} title="لا يوجد أطباء بعد" description="ابدأ بإضافة أول طبيب إلى العيادة." action={<Button onClick={openCreateModal} icon={<Plus className="h-4 w-4" />}>إضافة طبيب</Button>} />
+              <EmptyState icon={UserRoundPlus} title={tr('لا يوجد أطباء بعد', 'No doctors yet')} description={tr('ابدأ بإضافة أول طبيب إلى العيادة.', 'Start by adding your first doctor.')} action={<Button onClick={openCreateModal} icon={<Plus className="h-4 w-4" />}>{tr('إضافة طبيب', 'Add Doctor')}</Button>} />
             ) : (
               <div className="rounded-3xl border border-dashed border-line bg-surface/60 py-12 text-center">
                 <SearchX className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
-                <p className="font-black text-ink">لا توجد نتائج مطابقة</p>
-                <p className="mt-1 text-sm text-ink-muted">جرّب كلمة بحث أو تخصصًا آخر.</p>
+                <p className="font-black text-ink">{tr('لا توجد نتائج مطابقة', 'No matching results')}</p>
+                <p className="mt-1 text-sm text-ink-muted">{tr('جرّب كلمة بحث أو تخصصًا آخر.', 'Try a different keyword or specialization.')}</p>
               </div>
             )
           ) : (
@@ -222,24 +224,24 @@ export function ManageDoctorsPage() {
                       <div className="flex min-w-0 items-center gap-3.5">
                         <Avatar name={doctor.fullName} size="lg" />
                         <div className="min-w-0">
-                          <p className="truncate text-base font-black text-ink">د. {doctor.fullName}</p>
+                          <p className="truncate text-base font-black text-ink">{tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`)}</p>
                           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-bold text-ink-muted">
                             <span>{doctor.specializationName}</span>
                             <span className="h-1 w-1 rounded-full bg-ink-muted" />
                             <span className="flex items-center gap-1 font-black text-success-600 dark:text-success-400">
                               <Wallet className="h-3.5 w-3.5" />
-                              {doctor.consultationFee} ج
+                              {doctor.consultationFee} {tr('ج', 'EGP')}
                             </span>
                           </p>
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button size="sm" variant="outline" onClick={() => toggleDoctor(doctor.id)} icon={<Clock className="h-4 w-4" />}>
-                          ساعات العمل
+                          {tr('ساعات العمل', 'Working Hours')}
                           <ChevronDown className={cn('h-4 w-4 transition-transform', activeDoctor === doctor.id && 'rotate-180')} />
                         </Button>
                         <Button size="sm" variant="danger" onClick={() => setDeleteTarget(doctor)} icon={<Trash2 className="h-4 w-4" />}>
-                          حذف
+                          {tr('حذف', 'Delete')}
                         </Button>
                       </div>
                     </div>
@@ -249,12 +251,12 @@ export function ManageDoctorsPage() {
                         <div className="space-y-4 rounded-2xl bg-surface-2 p-4">
                           <h3 className="flex items-center gap-2 text-sm font-black text-ink">
                             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"><Clock className="h-4 w-4" /></span>
-                            إضافة ساعات عمل
+                            {tr('إضافة ساعات عمل', 'Add Working Hours')}
                           </h3>
                           <div>
-                            <p className="mb-2 text-xs font-black text-ink-soft">اليوم</p>
+                            <p className="mb-2 text-xs font-black text-ink-soft">{tr('اليوم', 'Day')}</p>
                             <div className="flex flex-wrap gap-1.5">
-                              {DAY_OPTIONS.map((day) => (
+                              {dayOptions.map((day) => (
                                 <button
                                   key={day.value}
                                   type="button"
@@ -272,13 +274,13 @@ export function ManageDoctorsPage() {
                             </div>
                           </div>
                           <div className="grid grid-cols-3 gap-2">
-                            <Field label="البداية">
+                            <Field label={tr('البداية', 'Start')}>
                               <input type="time" className={INPUT_CLASS} value={hourForm.startTime} onChange={(event) => setHourForm((form) => ({ ...form, startTime: event.target.value }))} />
                             </Field>
-                            <Field label="النهاية">
+                            <Field label={tr('النهاية', 'End')}>
                               <input type="time" className={INPUT_CLASS} value={hourForm.endTime} onChange={(event) => setHourForm((form) => ({ ...form, endTime: event.target.value }))} />
                             </Field>
-                            <Field label="الموعد (د)">
+                            <Field label={tr('الموعد (د)', 'Slot (min)')}>
                               <input type="number" min={10} max={120} className={INPUT_CLASS} value={hourForm.slotDurationMinutes} onChange={(event) => setHourForm((form) => ({ ...form, slotDurationMinutes: Number(event.target.value) }))} />
                             </Field>
                           </div>
@@ -287,15 +289,15 @@ export function ManageDoctorsPage() {
                             loading={workingHourMutation.isPending}
                             onClick={() => {
                               if (!hourForm.startTime || !hourForm.endTime) {
-                                toast('حدّد وقت البداية والنهاية', 'error')
+                                toast(tr('حدّد وقت البداية والنهاية', 'Select start and end times'), 'error')
                                 return
                               }
                               if (hourForm.startTime >= hourForm.endTime) {
-                                toast('وقت النهاية يجب أن يكون بعد وقت البداية', 'error')
+                                toast(tr('وقت النهاية يجب أن يكون بعد وقت البداية', 'End time must be after start time'), 'error')
                                 return
                               }
                               if (!Number.isInteger(hourForm.slotDurationMinutes) || hourForm.slotDurationMinutes < 10 || hourForm.slotDurationMinutes > 120) {
-                                toast('مدة الموعد يجب أن تكون بين 10 و 120 دقيقة', 'error')
+                                toast(tr('مدة الموعد يجب أن تكون بين 10 و 120 دقيقة', 'Slot duration must be between 10 and 120 minutes'), 'error')
                                 return
                               }
                               workingHourMutation.mutate({
@@ -307,17 +309,17 @@ export function ManageDoctorsPage() {
                               })
                             }}
                           >
-                            حفظ ساعات العمل
+                            {tr('حفظ ساعات العمل', 'Save Working Hours')}
                           </Button>
                         </div>
 
                         <div className="space-y-4 rounded-2xl bg-danger-50/60 p-4 ring-1 ring-inset ring-danger-100 dark:bg-danger-500/5 dark:ring-danger-500/15">
                           <h3 className="flex items-center gap-2 text-sm font-black text-ink">
                             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-surface text-danger-500 shadow-sm"><CalendarOff className="h-4 w-4" /></span>
-                            تسجيل إجازة
+                            {tr('تسجيل إجازة', 'Add Time Off')}
                           </h3>
                           <div className="grid gap-2 sm:grid-cols-2">
-                            <Field label="التاريخ">
+                            <Field label={tr('التاريخ', 'Date')}>
                               <input
                                 type="date"
                                 min={format(new Date(), 'yyyy-MM-dd')}
@@ -326,11 +328,11 @@ export function ManageDoctorsPage() {
                                 onChange={(event) => setUnavailForm((form) => ({ ...form, date: event.target.value }))}
                               />
                             </Field>
-                            <Field label="السبب (اختياري)">
+                            <Field label={tr('السبب (اختياري)', 'Reason (optional)')}>
                               <input
                                 maxLength={300}
                                 className={INPUT_CLASS}
-                                placeholder="مثال: إجازة سنوية"
+                                placeholder={tr('مثال: إجازة سنوية', 'e.g. Annual leave')}
                                 value={unavailForm.reason}
                                 onChange={(event) => setUnavailForm((form) => ({ ...form, reason: event.target.value }))}
                               />
@@ -343,7 +345,7 @@ export function ManageDoctorsPage() {
                             disabled={!unavailForm.date}
                             onClick={() => unavailMutation.mutate({ doctorId: doctor.id, date: unavailForm.date, reason: unavailForm.reason.trim() || null })}
                           >
-                            تسجيل الإجازة
+                            {tr('تسجيل الإجازة', 'Record Leave')}
                           </Button>
                         </div>
                       </div>
@@ -373,13 +375,13 @@ export function ManageDoctorsPage() {
       <Modal
         open={createOpen}
         onClose={closeCreateModal}
-        title="إضافة طبيب جديد"
-        description="أنشئ حساب الطبيب وحدد تخصصه ورسوم الكشف"
+        title={tr('إضافة طبيب جديد', 'Add New Doctor')}
+        description={tr('أنشئ حساب الطبيب وحدد تخصصه ورسوم الكشف', 'Create a doctor account with specialization and fee')}
         size="lg"
         footer={
           <>
-            <Button variant="outline" onClick={closeCreateModal}>إلغاء</Button>
-            <Button form="create-doctor-form" type="submit" loading={createMutation.isPending} icon={<Plus className="h-4 w-4" />}>إضافة الطبيب</Button>
+            <Button variant="outline" onClick={closeCreateModal}>{tr('إلغاء', 'Cancel')}</Button>
+            <Button form="create-doctor-form" type="submit" loading={createMutation.isPending} icon={<Plus className="h-4 w-4" />}>{tr('إضافة الطبيب', 'Add Doctor')}</Button>
           </>
         }
       >
@@ -393,15 +395,15 @@ export function ManageDoctorsPage() {
             const consultationFee = Number(doctorForm.consultationFee)
 
             if (fullName.length < 3) {
-              setCreateError('اسم الطبيب يجب أن يكون 3 أحرف على الأقل')
+              setCreateError(tr('اسم الطبيب يجب أن يكون 3 أحرف على الأقل', 'Doctor name must be at least 3 characters'))
               return
             }
             if (!Number.isInteger(specializationId) || specializationId <= 0) {
-              setCreateError('اختر تخصصًا صالحًا')
+              setCreateError(tr('اختر تخصصًا صالحًا', 'Please choose a valid specialization'))
               return
             }
             if (!Number.isFinite(consultationFee) || consultationFee < 0) {
-              setCreateError('أدخل رسوم كشف صالحة')
+              setCreateError(tr('أدخل رسوم كشف صالحة', 'Enter a valid consultation fee'))
               return
             }
 
@@ -418,13 +420,13 @@ export function ManageDoctorsPage() {
         >
           {createError && <p role="alert" className="rounded-xl bg-danger-50 p-3 text-sm font-bold text-danger-600 dark:bg-danger-500/10 dark:text-danger-400">{createError}</p>}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Input label="الاسم الكامل" required value={doctorForm.fullName} onChange={(event) => setDoctorForm((form) => ({ ...form, fullName: event.target.value }))} placeholder="د. أحمد محمد" />
-            <Input label="البريد الإلكتروني" type="email" required value={doctorForm.email} onChange={(event) => setDoctorForm((form) => ({ ...form, email: event.target.value }))} placeholder="doctor@clinic.com" />
-            <Input label="كلمة المرور" type="password" required minLength={6} value={doctorForm.password} onChange={(event) => setDoctorForm((form) => ({ ...form, password: event.target.value }))} placeholder="6 أحرف على الأقل" />
-            <Input label="رسوم الكشف (ج)" type="number" required min={0} icon={<Wallet className="h-4 w-4" />} value={doctorForm.consultationFee} onChange={(event) => setDoctorForm((form) => ({ ...form, consultationFee: event.target.value }))} placeholder="200" />
-            <Field label="التخصص" className="sm:col-span-2">
+            <Input label={tr('الاسم الكامل', 'Full Name')} required value={doctorForm.fullName} onChange={(event) => setDoctorForm((form) => ({ ...form, fullName: event.target.value }))} placeholder={tr('د. أحمد محمد', 'Dr. Ahmed Mohamed')} />
+            <Input label={tr('البريد الإلكتروني', 'Email')} type="email" required value={doctorForm.email} onChange={(event) => setDoctorForm((form) => ({ ...form, email: event.target.value }))} placeholder="doctor@clinic.com" />
+            <Input label={tr('كلمة المرور', 'Password')} type="password" required minLength={6} value={doctorForm.password} onChange={(event) => setDoctorForm((form) => ({ ...form, password: event.target.value }))} placeholder={tr('6 أحرف على الأقل', 'At least 6 characters')} />
+            <Input label={tr('رسوم الكشف (ج)', 'Consultation Fee (EGP)')} type="number" required min={0} icon={<Wallet className="h-4 w-4" />} value={doctorForm.consultationFee} onChange={(event) => setDoctorForm((form) => ({ ...form, consultationFee: event.target.value }))} placeholder="200" />
+            <Field label={tr('التخصص', 'Specialization')} className="sm:col-span-2">
               <select required className={INPUT_CLASS} value={doctorForm.specializationId} onChange={(event) => setDoctorForm((form) => ({ ...form, specializationId: event.target.value }))}>
-                <option value="" disabled>اختر التخصص</option>
+                <option value="" disabled>{tr('اختر التخصص', 'Select specialization')}</option>
                 {specializations.map((spec) => <option key={spec.id} value={spec.id}>{spec.name}</option>)}
               </select>
             </Field>
@@ -436,20 +438,22 @@ export function ManageDoctorsPage() {
       <Modal
         open={!!deleteTarget}
         onClose={() => setDeleteTarget(null)}
-        title="حذف الطبيب"
-        description="هذا الإجراء لا يمكن التراجع عنه"
+        title={tr('حذف الطبيب', 'Delete Doctor')}
+        description={tr('هذا الإجراء لا يمكن التراجع عنه', 'This action cannot be undone')}
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setDeleteTarget(null)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setDeleteTarget(null)}>{tr('إلغاء', 'Cancel')}</Button>
             <Button variant="danger" loading={deleteMutation.isPending} onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id)} icon={<Trash2 className="h-4 w-4" />}>
-              تأكيد الحذف
+              {tr('تأكيد الحذف', 'Confirm Delete')}
             </Button>
           </>
         }
       >
         <p className="text-sm leading-relaxed text-ink-soft">
-          هل تريد حذف <span className="font-black text-ink">د. {deleteTarget?.fullName}</span> من العيادة؟ سيتم إخفاؤه من قائمة الأطباء المتاحين.
+          {tr('هل تريد حذف', 'Do you want to delete')}{' '}
+          <span className="font-black text-ink">{tr(`د. ${deleteTarget?.fullName ?? ''}`, `Dr. ${deleteTarget?.fullName ?? ''}`)}</span>{' '}
+          {tr('من العيادة؟ سيتم إخفاؤه من قائمة الأطباء المتاحين.', 'from the clinic? They will be hidden from available doctors.')}
         </p>
       </Modal>
     </div>

@@ -1,7 +1,9 @@
 import { format } from 'date-fns'
+import { useLanguage } from '../../hooks/useLanguage'
 import { cn } from '../../lib/utils'
 
 const AR_DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+const EN_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 interface DateStripProps {
   days: Date[]
@@ -10,8 +12,11 @@ interface DateStripProps {
 }
 
 export function DateStrip({ days, selected, onChange }: DateStripProps) {
+  const { lang, tr } = useLanguage()
+  const dayNames = lang === 'ar' ? AR_DAYS : EN_DAYS
+
   return (
-    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2" role="group" aria-label="اختر اليوم">
+    <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2" role="group" aria-label={tr('اختر اليوم', 'Select date')}>
       {days.map((day, index) => {
         const key = format(day, 'yyyy-MM-dd')
         const active = key === selected
@@ -29,9 +34,9 @@ export function DateStrip({ days, selected, onChange }: DateStripProps) {
             )}
           >
             <span className={cn('text-xs', active ? 'text-primary-100' : 'text-ink-muted')}>
-              {index === 0 ? 'اليوم' : AR_DAYS[day.getDay()]}
+              {index === 0 ? tr('اليوم', 'Today') : dayNames[day.getDay()]}
             </span>
-            <span className="text-base leading-tight">{format(day, 'd/M')}</span>
+            <span className="text-base leading-tight">{format(day, lang === 'ar' ? 'd/M' : 'M/d')}</span>
             {index === 0 && (
               <span className={cn('absolute -top-1 -end-1 h-2.5 w-2.5 rounded-full ring-2 ring-surface', active ? 'bg-white' : 'bg-success-500')} />
             )}

@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUpLeft,
+  CalendarCheck2,
   CalendarDays,
   CheckCircle2,
   ChevronRight,
   Clock3,
   Info,
-  CalendarCheck2,
   ShieldCheck,
   Star,
   Stethoscope,
@@ -27,9 +27,10 @@ import { Modal } from '../components/ui/Modal'
 import { ErrorState } from '../components/ui/States'
 import { Skeleton } from '../components/ui/spinner'
 import { useToast } from '../components/ui/use-toast'
+import { useLanguage } from '../hooks/useLanguage'
 import { useToday } from '../hooks/useToday'
-import { useAuthStore } from '../stores/auth'
 import { formatArabicDate, formatShortDate, formatTime, parseDateInput } from '../lib/date'
+import { useAuthStore } from '../stores/auth'
 
 interface DoctorInfo {
   id: number
@@ -42,6 +43,7 @@ interface DoctorInfo {
 const DAYS_AHEAD = 14
 
 export function DoctorProfilePage() {
+  const { lang, tr } = useLanguage()
   const { doctorId } = useParams()
   const id = Number(doctorId)
   const validId = Number.isInteger(id) && id > 0
@@ -113,9 +115,9 @@ export function DoctorProfilePage() {
 
   const slotGroups = useMemo(() => {
     const groups = [
-      { label: 'صباحًا', slots: [] as string[] },
-      { label: 'ظهرًا', slots: [] as string[] },
-      { label: 'مساءً', slots: [] as string[] },
+      { label: tr('صباحًا', 'Morning'), slots: [] as string[] },
+      { label: tr('ظهرًا', 'Afternoon'), slots: [] as string[] },
+      { label: tr('مساءً', 'Evening'), slots: [] as string[] },
     ]
     for (const slot of slotsQuery.data ?? []) {
       const parsed = parseDateInput(slot.startTime)
@@ -124,7 +126,7 @@ export function DoctorProfilePage() {
       groups[hour < 12 ? 0 : hour < 17 ? 1 : 2].slots.push(slot.startTime)
     }
     return groups.filter((group) => group.slots.length > 0)
-  }, [slotsQuery.data])
+  }, [slotsQuery.data, tr])
 
   const ratingCounts = useMemo(() => {
     const counts = [0, 0, 0, 0, 0]
@@ -149,9 +151,9 @@ export function DoctorProfilePage() {
       queryClient.invalidateQueries({ queryKey: ['appointments', 'patient'] })
       queryClient.invalidateQueries({ queryKey: ['admin-dashboard'] })
       setSelectedSlot(null)
-      toast(`تم حجز موعدك بنجاح برقم ${appointmentId}`)
+      toast(tr(`تم حجز موعدك بنجاح برقم ${appointmentId}`, `Appointment #${appointmentId} booked successfully`))
     },
-    onError: (error) => toast(getApiError(error, 'فشل الحجز'), 'error'),
+    onError: (error) => toast(getApiError(error, tr('فشل الحجز', 'Booking failed')), 'error'),
   })
 
   function handleSlotClick(startTime: string) {
@@ -160,7 +162,7 @@ export function DoctorProfilePage() {
       return
     }
     if (user.role !== 'Patient') {
-      toast('حساب المريض فقط يمكنه الحجز', 'error')
+      toast(tr('حساب المريض فقط يمكنه الحجز', 'Only patient accounts can book appointments'), 'error')
       return
     }
     setSelectedSlot(startTime)
@@ -177,14 +179,14 @@ export function DoctorProfilePage() {
   }
 
   if (!doctor) {
-    return <ErrorState error={fallbackQuery.error} fallback="تعذّر العثور على بيانات هذا الطبيب" />
+    return <ErrorState error={fallbackQuery.error} fallback={tr('تعذّر العثور على بيانات هذا الطبيب', 'Doctor details could not be found')} />
   }
 
   return (
     <div className="space-y-6 animate-fade-in-up">
-      <nav className="flex items-center gap-1.5 text-sm" aria-label="مسار التنقل">
-        <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">الرئيسية</Link>
-        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+      <nav className="flex items-center gap-1.5 text-sm" aria-label={tr('مسار التنقل', 'Breadcrumb')}>
+        <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">{tr('الرئيسية', 'Home')}</Link>
+        <ChevronRight className="h-3.5 w-3.5 text-ink-muted rtl:rotate-180" />
         {specializationId ? (
           <Link to={`/specializations/${specializationId}`} className="font-bold text-ink-muted transition-colors hover:text-primary-600">
             {doctor.specializationName}
@@ -192,8 +194,8 @@ export function DoctorProfilePage() {
         ) : (
           <span className="text-ink-muted">{doctor.specializationName}</span>
         )}
-        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
-        <span className="font-black text-ink">د. {doctor.fullName}</span>
+        <ChevronRight className="h-3.5 w-3.5 text-ink-muted rtl:rotate-180" />
+        <span className="font-black text-ink">{tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`)}</span>
       </nav>
 
       {/* Doctor hero */}
@@ -205,9 +207,9 @@ export function DoctorProfilePage() {
             <Avatar name={doctor.fullName} size="lg" className="h-[4.5rem] w-[4.5rem] text-2xl ring-4 ring-surface" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-black text-ink sm:text-3xl">د. {doctor.fullName}</h1>
+                <h1 className="text-2xl font-black text-ink sm:text-3xl">{tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`)}</h1>
                 <span className="flex items-center gap-1 rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-black text-primary-700 dark:bg-primary-500/10 dark:text-primary-300">
-                  <ShieldCheck className="h-3 w-3" /> موثوق
+                  <ShieldCheck className="h-3 w-3" /> {tr('موثوق', 'Verified')}
                 </span>
               </div>
               <p className="mt-1 flex items-center gap-1.5 text-sm font-bold text-ink-muted">
@@ -218,7 +220,7 @@ export function DoctorProfilePage() {
                 <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-warning-600 dark:text-warning-400">
                   <Star className="h-4 w-4 fill-warning-500 text-warning-500" />
                   {ratingsQuery.data.averageScore.toFixed(1)}
-                  <span className="font-medium text-ink-muted">({ratingsQuery.data.totalRatings} تقييم)</span>
+                  <span className="font-medium text-ink-muted">({ratingsQuery.data.totalRatings} {tr('تقييم', 'reviews')})</span>
                 </p>
               )}
             </div>
@@ -226,9 +228,9 @@ export function DoctorProfilePage() {
           <div className="rounded-2xl bg-success-50 px-5 py-3 text-center ring-1 ring-success-100 dark:bg-success-500/10 dark:ring-success-500/20">
             <p className="flex items-center justify-center gap-1.5 text-2xl font-black text-success-700 dark:text-success-300">
               <Wallet className="h-5 w-5" />
-              {doctor.consultationFee} ج
+              {doctor.consultationFee} {tr('ج', 'EGP')}
             </p>
-            <p className="mt-0.5 text-[11px] font-bold text-success-700/70 dark:text-success-300/70">رسوم الكشف</p>
+            <p className="mt-0.5 text-[11px] font-bold text-success-700/70 dark:text-success-300/70">{tr('رسوم الكشف', 'Consultation fee')}</p>
           </div>
         </CardContent>
       </Card>
@@ -242,11 +244,11 @@ export function DoctorProfilePage() {
                 <CalendarDays className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-lg font-black text-ink">اختر موعدك</h2>
+                <h2 className="text-lg font-black text-ink">{tr('اختر موعدك', 'Choose your slot')}</h2>
                 <p className="mt-0.5 text-sm text-ink-muted">
                   {user?.role === 'Patient'
-                    ? 'اضغط على الوقت المناسب لحجزه فورًا.'
-                    : 'سجّل دخولك كي تتمكن من الحجز.'}
+                    ? tr('اضغط على الوقت المناسب لحجزه فورًا.', 'Click a time slot to book immediately.')
+                    : tr('سجّل دخولك كي تتمكن من الحجز.', 'Sign in to book an appointment.')}
                 </p>
               </div>
             </div>
@@ -262,8 +264,8 @@ export function DoctorProfilePage() {
             ) : slotGroups.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-line bg-surface-2/50 px-5 py-10 text-center">
                 <CalendarCheck2 className="mx-auto mb-3 h-8 w-8 text-ink-muted" />
-                <p className="font-black text-ink">لا توجد مواعيد متاحة في هذا اليوم</p>
-                <p className="mt-1 text-sm text-ink-muted">جرّب يومًا آخر من الشريط أعلاه.</p>
+                <p className="font-black text-ink">{tr('لا توجد مواعيد متاحة في هذا اليوم', 'No available slots on this day')}</p>
+                <p className="mt-1 text-sm text-ink-muted">{tr('جرّب يومًا آخر من الشريط أعلاه.', 'Try another date from the strip above.')}</p>
               </div>
             ) : (
               <div className="space-y-5">
@@ -292,9 +294,9 @@ export function DoctorProfilePage() {
             )}
 
             {!user && (
-              <Button variant="soft" className="w-full" onClick={() => navigate('/login')}>
-                سجّل دخولك لتفعيل الحجز
-                <ArrowUpLeft className="h-4 w-4" />
+              <Button variant="soft" className="w-full" onClick={() => navigate('/login', { state: { from: location.pathname } })}>
+                {tr('سجّل دخولك لتفعيل الحجز', 'Sign in to book')}
+                <ArrowUpLeft className="h-4 w-4 ltr:-scale-x-100" />
               </Button>
             )}
           </CardContent>
@@ -304,11 +306,11 @@ export function DoctorProfilePage() {
         <div className="space-y-4">
           <Card>
             <CardContent className="space-y-4 p-5">
-              <h3 className="text-sm font-black text-ink">معلومات سريعة</h3>
+              <h3 className="text-sm font-black text-ink">{tr('معلومات سريعة', 'Quick Info')}</h3>
               {[
-                { icon: Stethoscope, label: 'التخصص', value: doctor.specializationName },
-                { icon: Wallet, label: 'رسوم الكشف', value: `${doctor.consultationFee} جنيه` },
-                { icon: CalendarCheck2, label: 'مدة الحجز', value: 'حسب إعدادات الطبيب' },
+                { icon: Stethoscope, label: tr('التخصص', 'Specialization'), value: doctor.specializationName },
+                { icon: Wallet, label: tr('رسوم الكشف', 'Consultation Fee'), value: `${doctor.consultationFee} ${tr('جنيه', 'EGP')}` },
+                { icon: CalendarCheck2, label: tr('مدة الحجز', 'Slot Duration'), value: tr('حسب إعدادات الطبيب', 'Configured by doctor') },
               ].map((row) => (
                 <div key={row.label} className="flex items-center gap-3 rounded-xl bg-surface-2 p-3">
                   <row.icon className="h-4 w-4 shrink-0 text-primary-500" />
@@ -323,9 +325,12 @@ export function DoctorProfilePage() {
 
           <div className="rounded-3xl border border-primary-100 bg-gradient-to-bl from-primary-50 to-surface p-5 dark:border-primary-500/20 dark:from-primary-500/10">
             <Info className="h-5 w-5 text-primary-600 dark:text-primary-300" />
-            <p className="mt-3 text-sm font-black text-ink">قبل الحجز</p>
+            <p className="mt-3 text-sm font-black text-ink">{tr('قبل الحجز', 'Before booking')}</p>
             <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">
-              تأكد من اختيار الوقت المناسب لك. يمكنك تأجيل الموعد لاحقًا من صفحة حجوزاتك، وسيتم تأكيده من الطبيب.
+              {tr(
+                'تأكد من اختيار الوقت المناسب لك. يمكنك تأجيل الموعد لاحقًا من صفحة حجوزاتك، وسيتم تأكيده من الطبيب.',
+                'Make sure the time fits your schedule. You can reschedule later from your appointments page; the doctor will confirm your booking.',
+              )}
             </p>
           </div>
         </div>
@@ -339,8 +344,8 @@ export function DoctorProfilePage() {
               <Star className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-lg font-black text-ink">تقييمات المرضى</h2>
-              <p className="text-xs text-ink-muted">آراء حقيقية بعد إتمام الكشف</p>
+              <h2 className="text-lg font-black text-ink">{tr('تقييمات المرضى', 'Patient Reviews')}</h2>
+              <p className="text-xs text-ink-muted">{tr('آراء حقيقية بعد إتمام الكشف', 'Verified feedback after completed visits')}</p>
             </div>
           </div>
 
@@ -359,7 +364,9 @@ export function DoctorProfilePage() {
                         <Star key={star} className={star <= Math.round(ratingsQuery.data.averageScore) ? 'h-4 w-4 fill-warning-500 text-warning-500' : 'h-4 w-4 text-ink-muted'} />
                       ))}
                     </div>
-                    <p className="mt-1 text-xs font-bold text-ink-muted">بناءً على {ratingsQuery.data.totalRatings} تقييم</p>
+                    <p className="mt-1 text-xs font-bold text-ink-muted">
+                      {tr(`بناءً على ${ratingsQuery.data.totalRatings} تقييم`, `Based on ${ratingsQuery.data.totalRatings} reviews`)}
+                    </p>
                   </div>
                 </div>
                 <div className="space-y-1.5">
@@ -391,7 +398,7 @@ export function DoctorProfilePage() {
                       </span>
                     </div>
                     {rating.comment && <p className="mt-2 text-sm leading-relaxed text-ink-soft">{rating.comment}</p>}
-                    <p className="mt-2 text-[11px] font-bold text-ink-muted">{formatShortDate(rating.createdAt)}</p>
+                    <p className="mt-2 text-[11px] font-bold text-ink-muted">{formatShortDate(rating.createdAt, lang)}</p>
                   </div>
                 ))}
               </div>
@@ -399,8 +406,8 @@ export function DoctorProfilePage() {
           ) : (
             <div className="rounded-2xl border border-dashed border-line bg-surface-2/50 px-5 py-10 text-center">
               <Star className="mx-auto mb-2 h-7 w-7 text-ink-muted" />
-              <p className="font-black text-ink">لا توجد تقييمات بعد لهذا الطبيب</p>
-              <p className="mt-1 text-sm text-ink-muted">ستظهر التقييمات بعد إتمام أول كشف.</p>
+              <p className="font-black text-ink">{tr('لا توجد تقييمات بعد لهذا الطبيب', 'No reviews yet for this doctor')}</p>
+              <p className="mt-1 text-sm text-ink-muted">{tr('ستظهر التقييمات بعد إتمام أول كشف.', 'Reviews will appear after the first completed visit.')}</p>
             </div>
           )}
         </CardContent>
@@ -409,13 +416,13 @@ export function DoctorProfilePage() {
       <Modal
         open={!!selectedSlot}
         onClose={() => setSelectedSlot(null)}
-        title="تأكيد الحجز"
-        description="راجع تفاصيل موعدك قبل التأكيد"
+        title={tr('تأكيد الحجز', 'Confirm Booking')}
+        description={tr('راجع تفاصيل موعدك قبل التأكيد', 'Review your appointment details before confirming')}
         footer={
           <>
-            <Button variant="outline" onClick={() => setSelectedSlot(null)}>رجوع</Button>
+            <Button variant="outline" onClick={() => setSelectedSlot(null)}>{tr('رجوع', 'Back')}</Button>
             <Button loading={booking.isPending} onClick={() => selectedSlot && booking.mutate(selectedSlot)} icon={<CheckCircle2 className="h-4 w-4" />}>
-              تأكيد الحجز
+              {tr('تأكيد الحجز', 'Confirm Booking')}
             </Button>
           </>
         }
@@ -425,23 +432,23 @@ export function DoctorProfilePage() {
             <div className="flex items-center gap-3 rounded-2xl bg-surface-2 p-4">
               <Avatar name={doctor.fullName} size="md" />
               <div>
-                <p className="font-black text-ink">د. {doctor.fullName}</p>
+                <p className="font-black text-ink">{tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`)}</p>
                 <p className="text-xs font-bold text-ink-muted">{doctor.specializationName}</p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl border border-line-soft p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><CalendarDays className="h-3.5 w-3.5" /> التاريخ</p>
-                <p className="mt-1 text-sm font-black text-ink">{formatArabicDate(`${selectedDate}T00:00:00`)}</p>
+                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><CalendarDays className="h-3.5 w-3.5" /> {tr('التاريخ', 'Date')}</p>
+                <p className="mt-1 text-sm font-black text-ink">{formatArabicDate(`${selectedDate}T00:00:00`, lang)}</p>
               </div>
               <div className="rounded-2xl border border-line-soft p-3.5">
-                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><Clock3 className="h-3.5 w-3.5" /> الوقت</p>
+                <p className="flex items-center gap-1.5 text-[11px] font-bold text-ink-muted"><Clock3 className="h-3.5 w-3.5" /> {tr('الوقت', 'Time')}</p>
                 <p className="mt-1 text-sm font-black text-ink">{formatTime(selectedSlot)}</p>
               </div>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-primary-50 px-4 py-3 dark:bg-primary-500/10">
-              <span className="text-xs font-bold text-primary-700 dark:text-primary-300">رسوم الكشف</span>
-              <span className="text-sm font-black text-primary-800 dark:text-primary-200">{doctor.consultationFee} جنيه</span>
+              <span className="text-xs font-bold text-primary-700 dark:text-primary-300">{tr('رسوم الكشف', 'Consultation Fee')}</span>
+              <span className="text-sm font-black text-primary-800 dark:text-primary-200">{doctor.consultationFee} {tr('جنيه', 'EGP')}</span>
             </div>
           </div>
         )}

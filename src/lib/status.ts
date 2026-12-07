@@ -1,3 +1,4 @@
+import { getLanguage, type Language } from '../stores/language'
 import { AppointmentStatus } from '../types'
 
 export const STATUS_LABELS: Record<number, string> = {
@@ -6,6 +7,21 @@ export const STATUS_LABELS: Record<number, string> = {
   [AppointmentStatus.Completed]: 'مكتمل',
   [AppointmentStatus.Cancelled]: 'ملغي',
   [AppointmentStatus.NoShow]: 'لم يحضر',
+}
+
+export const STATUS_LABELS_BY_LANG: Record<Language, Record<number, string>> = {
+  ar: STATUS_LABELS,
+  en: {
+    [AppointmentStatus.Pending]: 'Pending',
+    [AppointmentStatus.Confirmed]: 'Confirmed',
+    [AppointmentStatus.Completed]: 'Completed',
+    [AppointmentStatus.Cancelled]: 'Cancelled',
+    [AppointmentStatus.NoShow]: 'No Show',
+  },
+}
+
+export function getStatusLabel(status: number, lang: Language = getLanguage()): string {
+  return STATUS_LABELS_BY_LANG[lang][status] ?? (lang === 'ar' ? 'غير معروف' : 'Unknown')
 }
 
 export const STATUS_ACCENT: Record<number, string> = {

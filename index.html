@@ -17,10 +17,18 @@
     />
     <title>عيادة | نظام حجز مواعيد الأطباء</title>
     <script>
-      // Apply the saved theme before first paint to avoid a flash.
+      // Apply saved theme and language before first paint to avoid a flash.
       if (localStorage.getItem('clinic.theme') === 'dark') {
         document.documentElement.classList.add('dark')
       }
+      try {
+        var savedLang = JSON.parse(localStorage.getItem('clinic.lang') || '{}');
+        if (savedLang && savedLang.state && savedLang.state.language === 'en') {
+          document.documentElement.lang = 'en';
+          document.documentElement.dir = 'ltr';
+          document.title = 'Clinic | Doctor Appointment System';
+        }
+      } catch {}
     </script>
   </head>
   <body>

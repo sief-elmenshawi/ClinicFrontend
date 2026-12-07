@@ -1,5 +1,6 @@
 import { format, isValid } from 'date-fns'
-import { ar } from 'date-fns/locale'
+import { ar, enUS } from 'date-fns/locale'
+import { getLanguage, type Language } from '../stores/language'
 
 type DateInput = Date | string | number
 
@@ -9,14 +10,21 @@ export function parseDateInput(date: DateInput | null | undefined): Date | null 
   return isValid(parsed) ? parsed : null
 }
 
-function formatSafe(date: DateInput | null | undefined, pattern: string, withLocale = false): string {
+function formatSafe(
+  date: DateInput | null | undefined,
+  pattern: string,
+  lang?: Language,
+): string {
   const parsed = parseDateInput(date)
   if (!parsed) return '—'
-  return withLocale ? format(parsed, pattern, { locale: ar }) : format(parsed, pattern)
+  if (!lang) return format(parsed, pattern)
+  return format(parsed, pattern, { locale: lang === 'ar' ? ar : enUS })
 }
 
 export const formatTime = (date: DateInput) => formatSafe(date, 'HH:mm')
-export const formatShortDate = (date: DateInput) => formatSafe(date, 'd/M/yyyy')
-export const formatArabicDate = (date: DateInput) => formatSafe(date, 'EEEE d/M/yyyy', true)
-export const formatDateWithTime = (date: DateInput) =>
-  formatSafe(date, 'EEEE d/M/yyyy — HH:mm', true)
+export const formatShortDate = (date: DateInput, lang: Language = getLanguage()) =>
+  formatSafe(date, lang === 'ar' ? 'd/M/yyyy' : 'MMM d, yyyy', lang)
+export const formatArabicDate = (date: DateInput, lang: Language = getLanguage()) =>
+  formatSafe(date, lang === 'ar' ? 'EEEE d/M/yyyy' : 'EEEE, MMM d, yyyy', lang)
+export const formatDateWithTime = (date: DateInput, lang: Language = getLanguage()) =>
+  formatSafe(date, lang === 'ar' ? 'EEEE d/M/yyyy — HH:mm' : 'EEE, MMM d, yyyy — HH:mm', lang)

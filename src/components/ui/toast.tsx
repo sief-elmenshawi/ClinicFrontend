@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { CheckCircle2, Info, X, XCircle } from 'lucide-react'
 import { SESSION_EXPIRED_EVENT } from '../../api/client'
+import { useLanguage } from '../../hooks/useLanguage'
+import { tr } from '../../stores/language'
 import { cn } from '../../lib/utils'
 import { ToastContext, type ToastType } from './use-toast'
 
@@ -24,6 +26,7 @@ const RING: Record<ToastType, string> = {
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { tr: trHook } = useLanguage()
   const [toasts, setToasts] = useState<Toast[]>([])
   const counter = useRef(0)
   const timers = useRef<Map<number, number>>(new Map())
@@ -67,7 +70,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onSessionExpired = () => {
-      toast('انتهت جلستك، يُرجى تسجيل الدخول مرة أخرى', 'info')
+      toast(tr('انتهت جلستك، يُرجى تسجيل الدخول مرة أخرى', 'Your session has expired. Please sign in again.'), 'info')
     }
     window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired)
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired)
@@ -96,7 +99,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              aria-label="إغلاق التنبيه"
+              aria-label={trHook('إغلاق التنبيه', 'Dismiss notification')}
               className="rounded-lg p-1 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
             >
               <X className="h-4 w-4" />

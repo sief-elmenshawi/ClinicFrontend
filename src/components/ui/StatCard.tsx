@@ -33,8 +33,8 @@ export function StatCard({ label, value, icon: Icon, hint, tone = 'primary', to,
           <Icon className="h-6 w-6" />
         </span>
         {to && (
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-ink-muted transition-all duration-300 group-hover:-translate-x-0.5 group-hover:bg-primary-50 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10">
-            <ArrowUpLeft className="h-4 w-4" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-2 text-ink-muted transition-all duration-300 rtl:group-hover:-translate-x-0.5 ltr:group-hover:translate-x-0.5 group-hover:bg-primary-50 group-hover:text-primary-600 dark:group-hover:bg-primary-500/10">
+            <ArrowUpLeft className="h-4 w-4 ltr:-scale-x-100" />
           </span>
         )}
       </div>

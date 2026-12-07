@@ -1,3 +1,4 @@
+import { tr } from '../../stores/language'
 import { cn } from '../../lib/utils'
 
 interface AvatarProps {
@@ -18,8 +19,8 @@ const GRADIENTS = [
 function getInitials(name: string) {
   const cleaned = name.includes('@') ? name.split('@')[0] : name
   const parts = cleaned.trim().split(/\s+/).filter(Boolean)
-  if (parts.length === 0) return '؟'
-  if (parts.length === 1) return parts[0][0] ?? '؟'
+  if (parts.length === 0) return tr('؟', '?')
+  if (parts.length === 1) return parts[0][0] ?? tr('؟', '?')
   return `${parts[0][0] ?? ''}${parts[parts.length - 1][0] ?? ''}`
 }
 

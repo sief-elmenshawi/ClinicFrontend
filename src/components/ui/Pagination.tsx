@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { useLanguage } from '../../hooks/useLanguage'
 import { Button } from './button'
 
 interface PaginationProps {
@@ -16,6 +17,8 @@ export function Pagination({
   hasNextPage,
   onPageChange,
 }: PaginationProps) {
+  const { tr } = useLanguage()
+
   if (totalPages <= 1) return null
 
   return (
@@ -25,12 +28,12 @@ export function Pagination({
         variant="outline"
         disabled={!hasPreviousPage}
         onClick={() => onPageChange(pageNumber - 1)}
-        icon={<ChevronRight className="h-4 w-4" />}
+        icon={<ChevronRight className="h-4 w-4 ltr:-scale-x-100" />}
       >
-        السابق
+        {tr('السابق', 'Previous')}
       </Button>
       <span className="text-xs font-black text-ink-soft">
-        صفحة {pageNumber} من {totalPages}
+        {tr(`صفحة ${pageNumber} من ${totalPages}`, `Page ${pageNumber} of ${totalPages}`)}
       </span>
       <Button
         size="sm"
@@ -38,8 +41,8 @@ export function Pagination({
         disabled={!hasNextPage}
         onClick={() => onPageChange(pageNumber + 1)}
       >
-        التالي
-        <ChevronLeft className="h-4 w-4" />
+        {tr('التالي', 'Next')}
+        <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
       </Button>
     </div>
   )

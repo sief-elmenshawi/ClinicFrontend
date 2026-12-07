@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { FullPageSpinner } from '../components/ui/spinner'
+import { useLanguage } from '../hooks/useLanguage'
 import { useAuthStore } from '../stores/auth'
 import type { Role } from '../types'
 
@@ -9,6 +10,7 @@ function protectedHome(role: Role | undefined): string {
 }
 
 export function RequireAuth() {
+  const { tr } = useLanguage()
   const accessToken = useAuthStore((s) => s.accessToken)
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
@@ -24,12 +26,13 @@ export function RequireAuth() {
     return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />
   }
   if (!user) {
-    return <FullPageSpinner message="جاري تحميل الجلسة..." />
+    return <FullPageSpinner message={tr('جاري تحميل الجلسة...', 'Loading session...')} />
   }
   return <Outlet />
 }
 
 export function RequireRole({ role }: { role: Role }) {
+  const { tr } = useLanguage()
   const user = useAuthStore((s) => s.user)
   const accessToken = useAuthStore((s) => s.accessToken)
   const logout = useAuthStore((s) => s.logout)
@@ -45,7 +48,7 @@ export function RequireRole({ role }: { role: Role }) {
     return <Navigate to="/login" state={{ from: `${location.pathname}${location.search}` }} replace />
   }
   if (!user) {
-    return <FullPageSpinner message="جاري تحميل الجلسة..." />
+    return <FullPageSpinner message={tr('جاري تحميل الجلسة...', 'Loading session...')} />
   }
   if (user.role !== role) {
     return <Navigate to={protectedHome(user.role)} replace />

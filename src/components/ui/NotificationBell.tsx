@@ -1,9 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, BellRing, CheckCheck, Inbox } from 'lucide-react'
 import { useState } from 'react'
 import { getApiError } from '../../api/client'
 import { getNotifications, markNotificationsRead } from '../../api/notifications'
+import { useLanguage } from '../../hooks/useLanguage'
 import { formatDateWithTime } from '../../lib/date'
 import type { NotificationsResultDto } from '../../types'
 import { Button } from './button'
@@ -11,6 +11,7 @@ import { Modal } from './Modal'
 import { useToast } from './use-toast'
 
 export function NotificationBell() {
+  const { lang, tr } = useLanguage()
   const [open, setOpen] = useState(false)
   const queryClient = useQueryClient()
   const { toast } = useToast()
@@ -38,7 +39,7 @@ export function NotificationBell() {
       if (context?.previous) {
         queryClient.setQueryData(['notifications'], context.previous)
       }
-      toast(getApiError(error, 'فشل تعليم الإشعارات كمقروءة'), 'error')
+      toast(getApiError(error, tr('فشل تعليم الإشعارات كمقروءة', 'Failed to mark notifications as read')), 'error')
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
@@ -53,7 +54,11 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label={`الإشعارات${unread ? `، ${unread} غير مقروءة` : ''}`}
+        aria-label={
+          unread
+            ? tr(`الإشعارات، ${unread} غير مقروءة`, `Notifications, ${unread} unread`)
+            : tr('الإشعارات', 'Notifications')
+        }
         className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:text-primary-600"
       >
         {unread > 0 ? <BellRing className="h-[18px] w-[18px]" /> : <Bell className="h-[18px] w-[18px]" />}
@@ -67,11 +72,15 @@ export function NotificationBell() {
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="الإشعارات"
-        description={unread > 0 ? `${unread} إشعار غير مقروء` : 'لا توجد إشعارات جديدة'}
+        title={tr('الإشعارات', 'Notifications')}
+        description={
+          unread > 0
+            ? tr(`${unread} إشعار غير مقروء`, `${unread} unread notification${unread === 1 ? '' : 's'}`)
+            : tr('لا توجد إشعارات جديدة', 'No new notifications')
+        }
         footer={
           <>
-            <Button variant="outline" onClick={() => setOpen(false)}>إغلاق</Button>
+            <Button variant="outline" onClick={() => setOpen(false)}>{tr('إغلاق', 'Close')}</Button>
             <Button
               variant="soft"
               disabled={unread === 0 || markAll.isPending}
@@ -79,7 +88,7 @@ export function NotificationBell() {
               onClick={() => markAll.mutate()}
               icon={<CheckCheck className="h-4 w-4" />}
             >
-              تعليم الكل كمقروء
+              {tr('تعليم الكل كمقروء', 'Mark all as read')}
             </Button>
           </>
         }
@@ -93,15 +102,15 @@ export function NotificationBell() {
         ) : items.length === 0 ? (
           <div className="py-10 text-center">
             <Inbox className="mx-auto mb-2 h-8 w-8 text-ink-muted" />
-            <p className="font-black text-ink">لا توجد إشعارات بعد</p>
-            <p className="mt-1 text-sm text-ink-muted">ستظهر هنا تحديثات حجوزاتك.</p>
+            <p className="font-black text-ink">{tr('لا توجد إشعارات بعد', 'No notifications yet')}</p>
+            <p className="mt-1 text-sm text-ink-muted">{tr('ستظهر هنا تحديثات حجوزاتك.', 'Appointment updates will appear here.')}</p>
           </div>
         ) : (
           <div className="space-y-2">
             {items.map((item) => (
               <div key={item.id} className={`rounded-2xl border p-3.5 ${item.isRead ? 'border-line-soft bg-surface-2/50' : 'border-primary-200 bg-primary-50/60 dark:border-primary-500/20 dark:bg-primary-500/10'}`}>
                 <p className="text-sm font-bold leading-relaxed text-ink">{item.message}</p>
-                <p className="mt-1 text-[11px] font-bold text-ink-muted">{formatDateWithTime(item.createdAt)}</p>
+                <p className="mt-1 text-[11px] font-bold text-ink-muted">{formatDateWithTime(item.createdAt, lang)}</p>
               </div>
             ))}
           </div>

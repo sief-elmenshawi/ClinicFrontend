@@ -8,10 +8,12 @@ import { Avatar } from '../components/ui/avatar'
 import { ErrorState } from '../components/ui/States'
 import { SearchField } from '../components/ui/SearchField'
 import { Skeleton } from '../components/ui/spinner'
+import { useLanguage } from '../hooks/useLanguage'
 
 type Sort = 'default' | 'fee-asc' | 'fee-desc' | 'name'
 
 export function SpecializationDoctorsPage() {
+  const { lang, tr } = useLanguage()
   const { specializationId } = useParams()
   const id = Number(specializationId)
   const validId = Number.isInteger(id) && id > 0
@@ -37,21 +39,21 @@ export function SpecializationDoctorsPage() {
     const filtered = term ? list.filter((d) => d.fullName.includes(term) || d.fullName.toLowerCase().includes(term.toLowerCase())) : list
     if (sort === 'fee-asc') return filtered.sort((a, b) => a.consultationFee - b.consultationFee)
     if (sort === 'fee-desc') return filtered.sort((a, b) => b.consultationFee - a.consultationFee)
-    if (sort === 'name') return filtered.sort((a, b) => a.fullName.localeCompare(b.fullName, 'ar'))
+    if (sort === 'name') return filtered.sort((a, b) => a.fullName.localeCompare(b.fullName, lang))
     return filtered
-  }, [doctorsQuery.data, query, sort])
+  }, [doctorsQuery.data, query, sort, lang])
 
-  const name = specQuery.data?.name ?? 'التخصص'
+  const name = specQuery.data?.name ?? tr('التخصص', 'Specialization')
 
   if (!validId) {
-    return <ErrorState error={null} fallback="معرّف التخصص غير صالح" />
+    return <ErrorState error={null} fallback={tr('معرّف التخصص غير صالح', 'Invalid specialization ID')} />
   }
 
   return (
     <div className="space-y-7 animate-fade-in-up">
-      <nav className="flex items-center gap-1.5 text-sm" aria-label="مسار التنقل">
-        <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">الرئيسية</Link>
-        <ChevronRight className="h-3.5 w-3.5 text-ink-muted" />
+      <nav className="flex items-center gap-1.5 text-sm" aria-label={tr('مسار التنقل', 'Breadcrumb')}>
+        <Link to="/" className="font-bold text-ink-muted transition-colors hover:text-primary-600">{tr('الرئيسية', 'Home')}</Link>
+        <ChevronRight className="h-3.5 w-3.5 text-ink-muted rtl:rotate-180" />
         <span className="font-black text-ink">{name}</span>
       </nav>
 
@@ -62,14 +64,14 @@ export function SpecializationDoctorsPage() {
             <Stethoscope className="h-8 w-8" />
           </span>
           <div className="flex-1">
-            <p className="text-xs font-black tracking-wider text-primary-600 dark:text-primary-400 uppercase">الأطباء المتاحون</p>
-            <h1 className="mt-1 text-2xl font-black text-ink sm:text-3xl">أطباء {name}</h1>
-            <p className="mt-1 text-sm text-ink-muted">اختر الطبيب المناسب لك واستعرض مواعيده المتاحة.</p>
+            <p className="text-xs font-black tracking-wider text-primary-600 dark:text-primary-400 uppercase">{tr('الأطباء المتاحون', 'Available Doctors')}</p>
+            <h1 className="mt-1 text-2xl font-black text-ink sm:text-3xl">{tr(`أطباء ${name}`, `${name} Doctors`)}</h1>
+            <p className="mt-1 text-sm text-ink-muted">{tr('اختر الطبيب المناسب لك واستعرض مواعيده المتاحة.', 'Choose your doctor and browse available time slots.')}</p>
           </div>
           {doctorsQuery.data && (
             <span className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-black text-ink shadow-sm ring-1 ring-line">
               <Users className="h-4 w-4 text-primary-500" />
-              {doctorsQuery.data.length} طبيب
+              {doctorsQuery.data.length} {tr('طبيب', 'doctors')}
             </span>
           )}
         </div>
@@ -77,19 +79,19 @@ export function SpecializationDoctorsPage() {
 
       {doctorsQuery.data && doctorsQuery.data.length > 0 && (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <SearchField value={query} onChange={setQuery} label="ابحث عن طبيب" placeholder="ابحث باسم الطبيب..." className="w-full sm:max-w-sm" />
+          <SearchField value={query} onChange={setQuery} label={tr('ابحث عن طبيب', 'Search doctors')} placeholder={tr('ابحث باسم الطبيب...', 'Search by doctor name...')} className="w-full sm:max-w-sm" />
           <label className="flex items-center gap-2 text-sm font-bold text-ink-soft">
             <SlidersHorizontal className="h-4 w-4 text-primary-500" />
-            <span className="sr-only">ترتيب الأطباء</span>
+            <span className="sr-only">{tr('ترتيب الأطباء', 'Sort doctors')}</span>
             <select
               value={sort}
               onChange={(event) => setSort(event.target.value as Sort)}
               className="h-11 rounded-xl border border-line bg-surface px-4 text-sm font-bold text-ink shadow-sm outline-none transition-colors focus:border-primary-400 focus:ring-4 focus:ring-primary-500/12"
             >
-              <option value="default">الترتيب الافتراضي</option>
-              <option value="fee-asc">الرسوم: الأقل أولًا</option>
-              <option value="fee-desc">الرسوم: الأعلى أولًا</option>
-              <option value="name">الاسم أبجديًا</option>
+              <option value="default">{tr('الترتيب الافتراضي', 'Default order')}</option>
+              <option value="fee-asc">{tr('الرسوم: الأقل أولًا', 'Fee: Low to High')}</option>
+              <option value="fee-desc">{tr('الرسوم: الأعلى أولًا', 'Fee: High to Low')}</option>
+              <option value="name">{tr('الاسم أبجديًا', 'Alphabetical')}</option>
             </select>
           </label>
         </div>
@@ -110,8 +112,8 @@ export function SpecializationDoctorsPage() {
       ) : doctors.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/60 px-6 py-14 text-center">
           <Stethoscope className="mx-auto mb-3 h-9 w-9 text-ink-muted" />
-          <p className="font-black text-ink">{query ? 'لا يوجد طبيب بهذا الاسم' : 'لا يوجد أطباء في هذا التخصص حاليًا'}</p>
-          <p className="mt-1 text-sm text-ink-muted">{query ? 'جرّب اسمًا آخر.' : 'يُرجى المحاولة لاحقًا.'}</p>
+          <p className="font-black text-ink">{query ? tr('لا يوجد طبيب بهذا الاسم', 'No doctor matches your search') : tr('لا يوجد أطباء في هذا التخصص حاليًا', 'No doctors in this specialization yet')}</p>
+          <p className="mt-1 text-sm text-ink-muted">{query ? tr('جرّب اسمًا آخر.', 'Try a different name.') : tr('يُرجى المحاولة لاحقًا.', 'Please check back later.')}</p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -122,7 +124,7 @@ export function SpecializationDoctorsPage() {
                 <div className="flex min-w-0 items-center gap-3.5">
                   <Avatar name={doctor.fullName} size="lg" />
                   <div className="min-w-0">
-                    <p className="truncate text-base font-black text-ink transition-colors group-hover:text-primary-700 dark:group-hover:text-primary-300">د. {doctor.fullName}</p>
+                    <p className="truncate text-base font-black text-ink transition-colors group-hover:text-primary-700 dark:group-hover:text-primary-300">{tr(`د. ${doctor.fullName}`, `Dr. ${doctor.fullName}`)}</p>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-bold text-ink-muted">
                       <Stethoscope className="h-3.5 w-3.5 text-primary-500" />
                       {doctor.specializationName}
@@ -131,10 +133,10 @@ export function SpecializationDoctorsPage() {
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-2">
                   <span className="rounded-xl bg-success-50 px-3 py-1.5 text-sm font-black text-success-700 ring-1 ring-inset ring-success-100 dark:bg-success-500/10 dark:text-success-300 dark:ring-success-500/20">
-                    {doctor.consultationFee} ج
+                    {doctor.consultationFee} {tr('ج', 'EGP')}
                   </span>
                   <span className="flex items-center gap-1 text-[11px] font-black text-primary-600 opacity-0 transition-opacity group-hover:opacity-100 dark:text-primary-400">
-                    عرض المواعيد <ArrowUpLeft className="h-3 w-3" />
+                    {tr('عرض المواعيد', 'View slots')} <ArrowUpLeft className="h-3 w-3 ltr:-scale-x-100" />
                   </span>
                 </div>
               </div>
@@ -144,8 +146,8 @@ export function SpecializationDoctorsPage() {
       )}
 
       <Link to="/" className="inline-flex items-center gap-1 text-sm font-bold text-ink-muted transition-colors hover:text-primary-600">
-        <ChevronLeft className="h-4 w-4" />
-        العودة لكل التخصصات
+        <ChevronLeft className="h-4 w-4 ltr:-scale-x-100" />
+        {tr('العودة لكل التخصصات', 'Back to all specializations')}
       </Link>
     </div>
   )

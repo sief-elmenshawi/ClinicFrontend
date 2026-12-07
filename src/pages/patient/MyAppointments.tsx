@@ -30,18 +30,12 @@ import { StatCard } from '../../components/ui/StatCard'
 import { Skeleton } from '../../components/ui/spinner'
 import { useToast } from '../../components/ui/use-toast'
 import { useCurrentPatient } from '../../hooks/useCurrentPatient'
+import { useLanguage } from '../../hooks/useLanguage'
 import { formatDateWithTime, formatTime, parseDateInput } from '../../lib/date'
 import { cn } from '../../lib/utils'
 import { AppointmentStatus, type AppointmentDto } from '../../types'
 
 type Filter = 'all' | 'upcoming' | 'completed' | 'cancelled'
-
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'all', label: 'الكل' },
-  { value: 'upcoming', label: 'القادمة' },
-  { value: 'completed', label: 'المكتملة' },
-  { value: 'cancelled', label: 'الملغية' },
-]
 
 const actionable = (status: number) =>
   status === AppointmentStatus.Pending || status === AppointmentStatus.Confirmed
@@ -53,6 +47,7 @@ function localDateTimeValue(offsetMinutes = 0) {
 }
 
 export function MyAppointmentsPage() {
+  const { lang, tr } = useLanguage()
   const {
     data: patient,
     isPending: loadingPatient,
@@ -87,21 +82,28 @@ export function MyAppointmentsPage() {
 
   const cancel = useMutation({
     mutationFn: cancelAppointment,
-    onSuccess: () => { invalidate(); setCancelling(null); toast('تم إلغاء الحجز بنجاح') },
-    onError: (error) => toast(getApiError(error, 'فشل إلغاء الحجز'), 'error'),
+    onSuccess: () => { invalidate(); setCancelling(null); toast(tr('تم إلغاء الحجز بنجاح', 'Appointment cancelled successfully')) },
+    onError: (error) => toast(getApiError(error, tr('فشل إلغاء الحجز', 'Failed to cancel appointment')), 'error'),
   })
 
   const reschedule = useMutation({
     mutationFn: rescheduleAppointment,
-    onSuccess: () => { invalidate(); setRescheduling(null); setNewDateTime(''); toast('تم تأجيل الموعد بنجاح') },
-    onError: (error) => toast(getApiError(error, 'فشل تغيير الموعد'), 'error'),
+    onSuccess: () => { invalidate(); setRescheduling(null); setNewDateTime(''); toast(tr('تم تأجيل الموعد بنجاح', 'Appointment rescheduled successfully')) },
+    onError: (error) => toast(getApiError(error, tr('فشل تغيير الموعد', 'Failed to reschedule appointment')), 'error'),
   })
 
   const rate = useMutation({
     mutationFn: rateDoctor,
-    onSuccess: () => { invalidate(); setRating(null); setComment(''); toast('شكرًا لك! تم إرسال تقييمك') },
-    onError: (error) => toast(getApiError(error, 'فشل إرسال التقييم'), 'error'),
+    onSuccess: () => { invalidate(); setRating(null); setComment(''); toast(tr('شكرًا لك! تم إرسال تقييمك', 'Thank you! Your review has been submitted')) },
+    onError: (error) => toast(getApiError(error, tr('فشل إرسال التقييم', 'Failed to submit review')), 'error'),
   })
+
+  const filters: { value: Filter; label: string }[] = [
+    { value: 'all', label: tr('الكل', 'All') },
+    { value: 'upcoming', label: tr('القادمة', 'Upcoming') },
+    { value: 'completed', label: tr('المكتملة', 'Completed') },
+    { value: 'cancelled', label: tr('الملغية', 'Cancelled') },
+  ]
 
   const items = appointmentsQuery.data ?? []
   const upcoming = items.filter((item) => actionable(item.status))
@@ -129,7 +131,7 @@ export function MyAppointmentsPage() {
       <ErrorState
         error={patientError}
         onRetry={() => void refetchPatient()}
-        fallback="لم يتم العثور على بروفايل المريض المرتبط بهذا الحساب"
+        fallback={tr('لم يتم العثور على بروفايل المريض المرتبط بهذا الحساب', 'No patient profile found for this account')}
       />
     )
   }
@@ -147,21 +149,21 @@ export function MyAppointmentsPage() {
   return (
     <div className="space-y-6 animate-fade-in-up">
       <PageHeader
-        eyebrow="مساحة المريض"
-        title="حجوزاتي"
-        description="تابع مواعيدك، أجّل ما تحتاج منه، وقيّم طبيبك بعد الكشف."
+        eyebrow={tr('مساحة المريض', 'Patient Portal')}
+        title={tr('حجوزاتي', 'My Appointments')}
+        description={tr('تابع مواعيدك، أجّل ما تحتاج منه، وقيّم طبيبك بعد الكشف.', 'Track your visits, reschedule when needed, and rate your doctor after completion.')}
         icon={<ClipboardList className="h-6 w-6" />}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="إجمالي الحجوزات" value={items.length} icon={CalendarCheck2} tone="primary" />
-        <StatCard label="مواعيد قادمة" value={upcoming.length} hint="بانتظار التأكيد أو مؤكدة" icon={CalendarClock} tone="amber" />
-        <StatCard label="كشوفات مكتملة" value={completed.length} icon={CheckCircle2} tone="emerald" />
-        <StatCard label="ملغية / غياب" value={cancelled.length} icon={CalendarX2} tone="rose" />
+        <StatCard label={tr('إجمالي الحجوزات', 'Total Appointments')} value={items.length} icon={CalendarCheck2} tone="primary" />
+        <StatCard label={tr('مواعيد قادمة', 'Upcoming')} value={upcoming.length} hint={tr('بانتظار التأكيد أو مؤكدة', 'Pending or confirmed')} icon={CalendarClock} tone="amber" />
+        <StatCard label={tr('كشوفات مكتملة', 'Completed')} value={completed.length} icon={CheckCircle2} tone="emerald" />
+        <StatCard label={tr('ملغية / غياب', 'Cancelled / No-Show')} value={cancelled.length} icon={CalendarX2} tone="rose" />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {FILTERS.map((item) => {
+        {filters.map((item) => {
           const count = item.value === 'all' ? items.length : item.value === 'upcoming' ? upcoming.length : item.value === 'completed' ? completed.length : cancelled.length
           return (
             <button
@@ -187,9 +189,9 @@ export function MyAppointmentsPage() {
       ) : visible.length === 0 ? (
         <EmptyState
           icon={CalendarClock}
-          title={items.length === 0 ? 'لا توجد حجوزات حاليًا' : 'لا توجد مواعيد في هذا التصنيف'}
-          description={items.length === 0 ? 'ابدأ باختيار تخصص وطبيب واحجز موعدك.' : 'جرّب تصنيفًا آخر.'}
-          action={items.length === 0 ? <Button onClick={() => navigate('/')} icon={<CalendarCheck2 className="h-4 w-4" />}>تصفّح التخصصات</Button> : undefined}
+          title={items.length === 0 ? tr('لا توجد حجوزات حاليًا', 'No appointments yet') : tr('لا توجد مواعيد في هذا التصنيف', 'No appointments in this filter')}
+          description={items.length === 0 ? tr('ابدأ باختيار تخصص وطبيب واحجز موعدك.', 'Pick a specialization and doctor to book your first appointment.') : tr('جرّب تصنيفًا آخر.', 'Try selecting a different filter.')}
+          action={items.length === 0 ? <Button onClick={() => navigate('/')} icon={<CalendarCheck2 className="h-4 w-4" />}>{tr('تصفّح التخصصات', 'Browse Specializations')}</Button> : undefined}
         />
       ) : (
         <div className="space-y-4">
@@ -207,10 +209,10 @@ export function MyAppointmentsPage() {
                     </span>
                     <Avatar name={appointment.doctorName} size="md" />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-base font-black text-ink">د. {appointment.doctorName}</p>
+                      <p className="truncate text-base font-black text-ink">{tr(`د. ${appointment.doctorName}`, `Dr. ${appointment.doctorName}`)}</p>
                       <p className="mt-1 flex items-center gap-1.5 text-xs font-bold text-ink-muted">
                         <CalendarClock className="h-3.5 w-3.5 text-primary-500" />
-                        {formatDateWithTime(appointment.appointmentDateTime)}
+                        {formatDateWithTime(appointment.appointmentDateTime, lang)}
                       </p>
                       {appointment.notes && (
                         <p className="mt-3 rounded-xl bg-surface-2 px-3 py-2 text-xs leading-relaxed text-ink-soft">{appointment.notes}</p>
@@ -228,19 +230,19 @@ export function MyAppointmentsPage() {
                           onClick={() => { setRescheduling(appointment); setNewDateTime(localDateTimeValue(60)) }}
                           icon={<CalendarX2 className="h-4 w-4" />}
                         >
-                          تأجيل الموعد
+                          {tr('تأجيل الموعد', 'Reschedule')}
                         </Button>
                         <Button size="sm" variant="outline" onClick={() => setCancelling(appointment)} icon={<Trash2 className="h-4 w-4" />}>
-                          إلغاء الحجز
+                          {tr('إلغاء الحجز', 'Cancel')}
                         </Button>
                       </>
                     )}
                     {appointment.status === AppointmentStatus.Completed && (
                       <Button size="sm" variant="soft" onClick={() => { setRating(appointment); setScore(5); setComment('') }} icon={<Star className="h-4 w-4 text-warning-500" />}>
-                        تقييم الطبيب
+                        {tr('تقييم الطبيب', 'Rate Doctor')}
                       </Button>
                     )}
-                    <span className="ms-auto text-[11px] font-bold text-ink-muted">رقم الحجز #{appointment.id}</span>
+                    <span className="ms-auto text-[11px] font-bold text-ink-muted">{tr(`رقم الحجز #${appointment.id}`, `Booking #${appointment.id}`)}</span>
                   </div>
                 </CardContent>
               </Card>
@@ -253,11 +255,11 @@ export function MyAppointmentsPage() {
       <Modal
         open={!!rescheduling}
         onClose={() => setRescheduling(null)}
-        title="تأجيل الموعد"
-        description={`د. ${rescheduling?.doctorName ?? ''} — ${rescheduling ? formatDateWithTime(rescheduling.appointmentDateTime) : ''}`}
+        title={tr('تأجيل الموعد', 'Reschedule Appointment')}
+        description={`${tr('د.', 'Dr.')} ${rescheduling?.doctorName ?? ''} — ${rescheduling ? formatDateWithTime(rescheduling.appointmentDateTime, lang) : ''}`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setRescheduling(null)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setRescheduling(null)}>{tr('إلغاء', 'Cancel')}</Button>
             <Button
               loading={reschedule.isPending}
               disabled={!newDateTime}
@@ -265,7 +267,7 @@ export function MyAppointmentsPage() {
                 if (!rescheduling) return
                 const parsed = parseDateInput(newDateTime)
                 if (!parsed || parsed.getTime() <= Date.now()) {
-                  toast('اختر موعدًا قادمًا صالحًا', 'error')
+                  toast(tr('اختر موعدًا قادمًا صالحًا', 'Please choose a valid future date and time'), 'error')
                   return
                 }
                 reschedule.mutate({
@@ -275,18 +277,18 @@ export function MyAppointmentsPage() {
               }}
               icon={<CalendarClock className="h-4 w-4" />}
             >
-              تأكيد التأجيل
+              {tr('تأكيد التأجيل', 'Confirm Reschedule')}
             </Button>
           </>
         }
       >
         <Input
-          label="الموعد الجديد"
+          label={tr('الموعد الجديد', 'New Date & Time')}
           type="datetime-local"
           min={localDateTimeValue()}
           value={newDateTime}
           onChange={(event) => setNewDateTime(event.target.value)}
-          hint="اختر وقتًا داخل ساعات عمل الطبيب. سيُعاد تأكيد الموعد من الطبيب."
+          hint={tr('اختر وقتًا داخل ساعات عمل الطبيب. سيُعاد تأكيد الموعد من الطبيب.', 'Pick a time within the doctor working hours. The doctor will re-confirm.')}
         />
       </Modal>
 
@@ -294,20 +296,22 @@ export function MyAppointmentsPage() {
       <Modal
         open={!!cancelling}
         onClose={() => setCancelling(null)}
-        title="إلغاء الحجز"
-        description="تأكيد إلغاء الموعد"
+        title={tr('إلغاء الحجز', 'Cancel Appointment')}
+        description={tr('تأكيد إلغاء الموعد', 'Confirm appointment cancellation')}
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setCancelling(null)}>الاحتفاظ بالموعد</Button>
+            <Button variant="outline" onClick={() => setCancelling(null)}>{tr('الاحتفاظ بالموعد', 'Keep Appointment')}</Button>
             <Button variant="danger" loading={cancel.isPending} onClick={() => cancelling && cancel.mutate(cancelling.id)} icon={<Trash2 className="h-4 w-4" />}>
-              تأكيد الإلغاء
+              {tr('تأكيد الإلغاء', 'Confirm Cancel')}
             </Button>
           </>
         }
       >
         <p className="text-sm leading-relaxed text-ink-soft">
-          هل تريد إلغاء موعدك مع <span className="font-black text-ink">د. {cancelling?.doctorName}</span>؟ لا يمكن التراجع عن هذا الإجراء.
+          {tr('هل تريد إلغاء موعدك مع', 'Do you want to cancel your appointment with')}{' '}
+          <span className="font-black text-ink">{tr(`د. ${cancelling?.doctorName ?? ''}`, `Dr. ${cancelling?.doctorName ?? ''}`)}</span>؟{' '}
+          {tr('لا يمكن التراجع عن هذا الإجراء.', 'This action cannot be undone.')}
         </p>
       </Modal>
 
@@ -315,17 +319,17 @@ export function MyAppointmentsPage() {
       <Modal
         open={!!rating}
         onClose={() => setRating(null)}
-        title="قيّم طبيبك"
-        description={`شاركنا رأيك في د. ${rating?.doctorName ?? ''}`}
+        title={tr('قيّم طبيبك', 'Rate Your Doctor')}
+        description={`${tr('شاركنا رأيك في د.', 'Share your experience with Dr.')} ${rating?.doctorName ?? ''}`}
         footer={
           <>
-            <Button variant="outline" onClick={() => setRating(null)}>إلغاء</Button>
+            <Button variant="outline" onClick={() => setRating(null)}>{tr('إلغاء', 'Cancel')}</Button>
             <Button
               loading={rate.isPending}
               onClick={() => rating && rate.mutate({ appointmentId: rating.id, score, comment: comment.trim() || null })}
               icon={<NotebookPen className="h-4 w-4" />}
             >
-              إرسال التقييم
+              {tr('إرسال التقييم', 'Submit Review')}
             </Button>
           </>
         }
@@ -337,22 +341,22 @@ export function MyAppointmentsPage() {
                 key={star}
                 type="button"
                 onClick={() => setScore(star)}
-                aria-label={`${star} نجوم`}
+                aria-label={tr(`${star} نجوم`, `${star} stars`)}
                 className="transition-transform hover:scale-110 active:scale-95"
               >
                 <Star className={cn('h-8 w-8', star <= score ? 'fill-warning-500 text-warning-500' : 'text-ink-muted')} />
               </button>
             ))}
-            <span className="ms-2 text-sm font-black text-warning-600 dark:text-warning-400">{score} من 5</span>
+            <span className="ms-2 text-sm font-black text-warning-600 dark:text-warning-400">{score} {tr('من 5', 'of 5')}</span>
           </div>
           <label className="block space-y-1.5">
-            <span className="block text-xs font-black text-ink-soft">تعليقك (اختياري)</span>
+            <span className="block text-xs font-black text-ink-soft">{tr('تعليقك (اختياري)', 'Your review (optional)')}</span>
             <textarea
               value={comment}
               maxLength={500}
               rows={3}
               onChange={(event) => setComment(event.target.value)}
-              placeholder="كيف كانت تجربتك مع الطبيب؟"
+              placeholder={tr('كيف كانت تجربتك مع الطبيب؟', 'How was your visit with the doctor?')}
               className="w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink shadow-sm outline-none transition-all placeholder:text-ink-muted focus:border-primary-400 focus:ring-4 focus:ring-primary-500/12"
             />
             <span className="block text-end text-[11px] font-bold text-ink-muted">{comment.length}/500</span>

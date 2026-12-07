@@ -5,6 +5,7 @@ import {
   refreshTokenCache,
   saveTokens,
 } from '../stores/auth'
+import { tr } from '../stores/language'
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 export const SESSION_EXPIRED_EVENT = 'clinic:session-expired'
@@ -107,13 +108,15 @@ function firstMessage(data: unknown): string | undefined {
   return undefined
 }
 
-export function getApiError(error: unknown, fallback = 'حصل خطأ غير متوقع'): string {
+export function getApiError(error: unknown, fallback = tr('حصل خطأ غير متوقع', 'An unexpected error occurred')): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status
-    if (status === 429) return 'عدد كبير من المحاولات، حاول بعد دقيقة'
+    if (status === 429) return tr('عدد كبير من المحاولات، حاول بعد دقيقة', 'Too many requests, please try again in a minute')
     const message = firstMessage(error.response?.data)
     if (message) return message
-    return status ? `حدث خطأ في الطلب (${status})` : error.message
+    return status
+      ? tr(`حدث خطأ في الطلب (${status})`, `Request failed (${status})`)
+      : error.message
   }
   if (error instanceof Error && error.message) return error.message
   return fallback
